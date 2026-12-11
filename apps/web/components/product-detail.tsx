@@ -32,9 +32,11 @@ export function ProductDetail({ slug }: { slug: string }) {
       );
       return;
     }
+    const image = product!.images[0]?.variants[0];
     saveCart([
       ...cart.filter((l) => l.skuId !== sku.id),
       {
+        ...(image ? { imageKey: image.key, imageUrl: image.url ?? '' } : {}),
         skuId: sku.id,
         quantity: next,
         name: product!.name,
@@ -49,9 +51,7 @@ export function ProductDetail({ slug }: { slug: string }) {
     <section className="product-detail">
       <div className="gallery">
         {product.images.map((image, index) => {
-          const variants = [...image.variants].sort(
-            (a, b) => a.width - b.width,
-          );
+          const variants = image.variants.toSorted((a, b) => a.width - b.width);
           const largest = variants.at(-1);
           if (!largest) return null;
           return (

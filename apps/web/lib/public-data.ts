@@ -3,7 +3,7 @@ import type { Product, Promotion } from './api';
 
 export type CatalogFilters = {
   categories: { id: string; name: string }[];
-  brands: { id: string; name: string }[];
+  brands: { id: string; name: string; categoryIds: string[] }[];
 };
 export function apiOrigin() {
   const url = new URL(process.env.API_ORIGIN ?? 'http://localhost:3001');

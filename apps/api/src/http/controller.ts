@@ -86,13 +86,32 @@ export class CommerceController {
       .select()
       .from(s.taxonomies)
       .where(eq(s.taxonomies.active, true));
+    const pairs = await this.c.db
+      .selectDistinct({
+        brand: s.products.brandId,
+        category: s.products.categoryId,
+      })
+      .from(s.products)
+      .where(eq(s.products.status, 'published'));
+    const categoriesByBrand = new Map<string, string[]>();
+    for (const { brand, category } of pairs) {
+      if (!brand) continue;
+      const categories = categoriesByBrand.get(brand) ?? [];
+      categories.push(category);
+      categoriesByBrand.set(brand, categories);
+    }
     return {
       species: [
         { code: 'dog', name: 'Perros' },
         { code: 'cat', name: 'Gatos' },
       ],
       categories: rows.filter((x) => x.kind === 'category'),
-      brands: rows.filter((x) => x.kind === 'brand'),
+      brands: rows
+        .filter((x) => x.kind === 'brand')
+        .map((brand) => ({
+          ...brand,
+          categoryIds: categoriesByBrand.get(brand.id) ?? [],
+        })),
     };
   }
   @Post('cart/quote') @HttpCode(200) async quote(

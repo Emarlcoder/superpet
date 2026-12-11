@@ -1,3 +1,4 @@
+import { CatalogLink } from './catalog-link';
 import Link from 'next/link';
 import { media, money } from '../lib/api';
 import { getFilters, getHomeProducts } from '../lib/public-data';
@@ -63,7 +64,7 @@ export async function HomeCollections() {
       >
         <h2 id="pet-title">Todo para tu mejor compañía</h2>
         <div className="pet-links">
-          <Link href="/productos?species=dog">
+          <CatalogLink selection={{ species: 'dog' }}>
             <span className="pet-symbol" aria-hidden="true">
               🐕
             </span>
@@ -72,8 +73,8 @@ export async function HomeCollections() {
               <p>Alimentos, paseos y mucho juego</p>
               <span>Ver productos</span>
             </div>
-          </Link>
-          <Link href="/productos?species=cat">
+          </CatalogLink>
+          <CatalogLink selection={{ species: 'cat' }}>
             <span className="pet-symbol" aria-hidden="true">
               🐈
             </span>
@@ -82,7 +83,7 @@ export async function HomeCollections() {
               <p>Sus favoritos, a su manera</p>
               <span>Ver productos</span>
             </div>
-          </Link>
+          </CatalogLink>
         </div>
       </section>
       <section
@@ -92,22 +93,22 @@ export async function HomeCollections() {
       >
         <div className="section-heading">
           <h2 id="categories-title">Comprá por categoría</h2>
-          <Link href="/productos">Ver todo</Link>
+          <CatalogLink>Ver todo</CatalogLink>
         </div>
         <div className="home-category-links">
           {filters.categories.map((c) => (
-            <Link key={c.id} href={'/productos?category=' + c.id}>
+            <CatalogLink key={c.id} selection={{ category: c.id }}>
               <span className="category-mark" aria-hidden="true">
                 <CategoryIcon name={c.name} />
               </span>
               {c.name}
-            </Link>
+            </CatalogLink>
           ))}
         </div>
         {!filters.categories.length && (
           <p>
             Explorá los productos disponibles en nuestro{' '}
-            <Link href="/productos">catálogo</Link>.
+            <CatalogLink>catálogo</CatalogLink>.
           </p>
         )}
       </section>
@@ -117,12 +118,12 @@ export async function HomeCollections() {
       >
         <div className="section-heading">
           <h2 id="products-title">Encontrá su próximo favorito</h2>
-          <Link href="/productos">Ver catálogo</Link>
+          <CatalogLink>Ver catálogo</CatalogLink>
         </div>
         {error ? (
           <p>
             No pudimos cargar los productos.{' '}
-            <Link href="/productos">Ir al catálogo</Link>
+            <CatalogLink>Ir al catálogo</CatalogLink>
           </p>
         ) : products.length === 0 ? (
           <p>
@@ -172,13 +173,13 @@ export async function HomeCollections() {
       >
         <div className="section-heading">
           <h2 id="brands-title">Marcas para cuidarlos</h2>
-          <Link href="/productos">Explorar catálogo</Link>
+          <CatalogLink>Explorar catálogo</CatalogLink>
         </div>
         <div className="home-brands">
           {filters.brands.map((b) => (
-            <Link key={b.id} href={'/productos?brand=' + b.id}>
+            <CatalogLink key={b.id} selection={{ brand: b.id }}>
               {b.name}
-            </Link>
+            </CatalogLink>
           ))}
         </div>
         {!filters.brands.length && (

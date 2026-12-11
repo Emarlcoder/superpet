@@ -17,6 +17,7 @@ import type { Line, StoreData } from '../domain/types.js';
 const time = (name: string) =>
   timestamp(name, { withTimezone: true, mode: 'date' });
 export const promotions = pgTable('promotions', {
+  position: integer('position').notNull().default(0),
   id: uuid('id').primaryKey().defaultRandom(),
   imageKey: text('image_key').notNull(),
   width: integer('width').notNull(),

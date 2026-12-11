@@ -38,6 +38,12 @@ import type { Transaction } from '../db/database.js';
 import { putImagekit, deleteImagekit, imagekitUrl } from './imagekit.js';
 import { publicImageUrl } from '../domain/media-url.js';
 
+const promotionOrder = [
+  s.promotions.position,
+  desc(s.promotions.createdAt),
+  desc(s.promotions.id),
+];
+
 @Injectable()
 export class MediaGuard implements CanActivate {
   constructor(@Inject(Auth) private auth: Auth) {}
@@ -147,7 +153,7 @@ export class MediaController {
       })
       .from(s.promotions)
       .where(eq(s.promotions.active, true))
-      .orderBy(desc(s.promotions.createdAt), desc(s.promotions.id));
+      .orderBy(...promotionOrder);
     return items.map((item) => ({
       ...item,
       imageUrl: publicImageUrl(item.imageKey),
@@ -158,7 +164,7 @@ export class MediaController {
     return this.c.db
       .select()
       .from(s.promotions)
-      .orderBy(desc(s.promotions.createdAt), desc(s.promotions.id));
+      .orderBy(...promotionOrder);
   }
   @Post('admin/promotions')
   @UseGuards(MediaGuard)
@@ -206,7 +212,7 @@ export class MediaController {
         sql`select pg_advisory_xact_lock(hashtextextended('promotion.upload',0))`,
       );
       const existing = await tx
-        .select({ id: s.promotions.id })
+        .select({ position: s.promotions.position })
         .from(s.promotions);
       ensure(existing.length < 50, 'PROMOTION_LIMIT_REACHED', 422);
       const { data, info } = await sharp(file.buffer, {
@@ -233,9 +239,55 @@ export class MediaController {
       await this.put(key, data);
       const [promotion] = await tx
         .insert(s.promotions)
-        .values({ imageKey: key, width: info.width, height: info.height })
+        .values({
+          imageKey: key,
+          width: info.width,
+          height: info.height,
+          position: Math.min(0, ...existing.map((item) => item.position)) - 1,
+        })
         .returning();
       return promotion;
+    });
+  }
+  @Patch('admin/promotions/order') async reorderPromotions(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: unknown,
+  ) {
+    const input = z
+      .strictObject({
+        expectedIds: z.array(v.id).min(2).max(50),
+        from: v.id,
+        to: v.id,
+      })
+      .parse(body);
+    return this.edit(req, res, 'promotion.order', input, async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended('promotion.upload',0))`,
+      );
+      const rows = await tx
+        .select()
+        .from(s.promotions)
+        .orderBy(...promotionOrder)
+        .for('update');
+      ensure(
+        rows.length === input.expectedIds.length &&
+          rows.every((row, i) => row.id === input.expectedIds[i]),
+        'VERSION_CONFLICT',
+      );
+      const from = rows.findIndex((row) => row.id === input.from),
+        to = rows.findIndex((row) => row.id === input.to);
+      ensure(from >= 0 && to >= 0, 'INVALID_PROMOTION_ORDER', 422);
+      rows.splice(to, 0, rows.splice(from, 1)[0]!);
+      for (const [position, row] of rows.entries()) {
+        if (row.position !== position)
+          await tx
+            .update(s.promotions)
+            .set({ position })
+            .where(eq(s.promotions.id, row.id));
+        row.position = position;
+      }
+      return rows;
     });
   }
   @Patch('admin/promotions/:id') async togglePromotion(

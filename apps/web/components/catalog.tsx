@@ -1,32 +1,62 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import {
+  catalogNavigation,
+  readCatalogSession,
+  saveCatalogSession,
+} from '../lib/catalog-session';
+import type { CatalogSelection } from '../lib/catalog-path';
+import type { CatalogFilters } from '../lib/public-data';
 import { api, media, money, type Product } from '../lib/api';
-export function Catalog() {
-  const search = useSearchParams();
-  return <CatalogResults key={search.toString()} initial={search} />;
+export function Catalog({ initial }: { initial?: CatalogSelection }) {
+  const router = useRouter();
+  const [entry, setEntry] = useState<{
+    selection: CatalogSelection;
+    version: number;
+  } | null>(null);
+  useEffect(() => {
+    if (initial) {
+      saveCatalogSession(initial);
+      router.replace('/productos');
+      return;
+    }
+    const load = () =>
+      setEntry((prev) => ({
+        selection: readCatalogSession(),
+        version: (prev?.version ?? 0) + 1,
+      }));
+    load();
+    window.addEventListener(catalogNavigation, load);
+    return () => window.removeEventListener(catalogNavigation, load);
+  }, [initial, router]);
+  return entry ? (
+    <CatalogResults key={entry.version} initial={entry.selection} />
+  ) : (
+    <p role="status">Cargando catálogo…</p>
+  );
 }
-function CatalogResults({
-  initial,
-}: {
-  initial: { get(name: string): string | null };
-}) {
-  const [category, setCategory] = useState(initial.get('category') ?? ''),
-    [brand, setBrand] = useState(initial.get('brand') ?? ''),
-    [sort, setSort] = useState('name_asc'),
+function CatalogResults({ initial }: { initial: CatalogSelection }) {
+  const [category, setCategory] = useState(initial.category ?? ''),
+    [brand, setBrand] = useState(initial.brand ?? ''),
+    [sort, setSort] = useState(initial.sort ?? 'name_asc'),
     [cursor, setCursor] = useState(''),
     [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [filters, setFilters] = useState<{
-    categories: Array<{ id: string; name: string }>;
-    brands: Array<{ id: string; name: string }>;
-  }>({ categories: [], brands: [] });
+  const [filters, setFilters] = useState<CatalogFilters | null>(null);
+  const brands =
+    filters?.brands.filter(
+      (item) => !category || item.categoryIds.includes(category),
+    ) ?? [];
   const [products, setProducts] = useState<Product[]>([]),
-    [q, setQ] = useState(initial.get('q') ?? ''),
+    [q, setQ] = useState(initial.q ?? ''),
     [settledQ, setSettledQ] = useState(q),
-    [species, setSpecies] = useState(initial.get('species') ?? ''),
+    [species, setSpecies] = useState(initial.species ?? ''),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
+  useEffect(() => {
+    saveCatalogSession({ category, brand, sort, q, species });
+  }, [category, brand, sort, q, species]);
   useEffect(() => {
     if (q === settledQ) return;
     const timer = setTimeout(() => {
@@ -37,13 +67,27 @@ function CatalogResults({
   }, [q, settledQ]);
   useEffect(() => {
     const controller = new AbortController();
-    api<typeof filters>('/catalog/filters', {
+    api<CatalogFilters>('/catalog/filters', {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
     })
       .then(setFilters)
       .catch(() => {});
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    if (
+      filters &&
+      brand &&
+      !filters.brands.some(
+        (item) =>
+          item.id === brand &&
+          (!category || item.categoryIds.includes(category)),
+      )
+    ) {
+      setBrand('');
+      setCursor('');
+    }
+  }, [filters, category, brand]);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -123,12 +167,20 @@ function CatalogResults({
           <select
             value={category}
             onChange={(e) => {
-              setCategory(e.target.value);
+              const next = e.target.value;
+              setCategory(next);
+              if (
+                next &&
+                !filters?.brands
+                  .find((item) => item.id === brand)
+                  ?.categoryIds.includes(next)
+              )
+                setBrand('');
               setCursor('');
             }}
           >
             <option value="">Todas</option>
-            {filters.categories.map((c) => (
+            {filters?.categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -145,7 +197,7 @@ function CatalogResults({
             }}
           >
             <option value="">Todas</option>
-            {filters.brands.map((c) => (
+            {brands.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -209,7 +261,10 @@ function CatalogResults({
             ))}
           </div>
           {nextCursor && (
-            <button className="secondary" onClick={() => setCursor(nextCursor)}>
+            <button
+              className="secondary catalog-load-more"
+              onClick={() => setCursor(nextCursor)}
+            >
               Ver más productos
             </button>
           )}

@@ -1,4 +1,6 @@
 export type CartItem = {
+  imageKey?: string;
+  imageUrl?: string;
   skuId: string;
   quantity: number;
   name: string;

@@ -1,9 +1,15 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { HomeSectionButton } from './home-section-button';
+import { useRouter } from 'next/navigation';
+import type { CatalogSelection } from '../lib/catalog-path';
+import { selectCatalog } from '../lib/catalog-session';
+import { CatalogLink } from './catalog-link';
 import Image from 'next/image';
 import { loadCart } from '../lib/cart-storage';
 export function StoreHeader() {
+  const router = useRouter();
   const [count, setCount] = useState(0);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   useEffect(() => {
@@ -30,7 +36,20 @@ export function StoreHeader() {
             className="logo"
           />
         </Link>
-        <form className="header-search" action="/productos" role="search">
+        <form
+          className="header-search"
+          action="/productos"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            selectCatalog({
+              q: String(
+                new FormData(event.currentTarget).get('q') ?? '',
+              ).trim(),
+            });
+            router.push('/productos');
+          }}
+        >
           <label className="sr-only" htmlFor="header-query">
             Buscar productos
           </label>
@@ -55,9 +74,64 @@ export function StoreHeader() {
             </svg>
           </button>
         </form>
-        <Link className="header-help" href="/#como-comprar">
+        <Menu
+          label="Contactanos"
+          open={openMenu === 'contact'}
+          onOpen={() => setOpenMenu('contact')}
+          onClose={() => setOpenMenu(null)}
+        >
+          <strong>¿Necesitás ayuda?</strong>
+          <p>Te asesoramos con productos, envíos y pedidos.</p>
+          <a
+            href="https://wa.me/59891445630"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+            >
+              <path d="M21 11.8a9 9 0 0 1-13.4 7.9L3 21l1.3-4.5A9 9 0 1 1 21 11.8Z" />
+              <path d="M8 7c-1 1 0 4 2 6s5 3 6 2l.4-1.3-2.5-1.3-1 1c-1.5-.6-2.7-1.8-3.3-3.2l1-1L9.3 7Z" />
+            </svg>
+            <span>
+              WhatsApp<small>+598 91 445 630</small>
+            </span>
+          </a>
+          <div className="contact-social">
+            <span>Seguinos</span>
+            <a
+              href="https://www.instagram.com/superpet.uy/"
+              aria-label="Instagram de SuperPet"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle
+                  cx="17.5"
+                  cy="6.5"
+                  r="1"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+            </a>
+          </div>
+        </Menu>
+        <HomeSectionButton targetId="how-title" className="header-help">
           ¿Cómo comprar?<small>Coordiná por WhatsApp</small>
-        </Link>
+        </HomeSectionButton>
         <Link className="header-cart" href="/carrito">
           <svg
             viewBox="0 0 24 24"
@@ -87,9 +161,9 @@ export function StoreHeader() {
           onOpen={() => setOpenMenu('dogs')}
           onClose={() => setOpenMenu(null)}
           items={[
-            ['Alimento seco', '/productos?species=dog&q=Alimento+seco'],
-            ['Alimento húmedo', '/productos?species=dog&q=Alimento+húmedo'],
-            ['Snacks', '/productos?species=dog&q=Snacks'],
+            ['Alimento seco', { species: 'dog', q: 'Alimento seco' }],
+            ['Alimento húmedo', { species: 'dog', q: 'Alimento húmedo' }],
+            ['Snacks', { species: 'dog', q: 'Snacks' }],
           ]}
         />
         <Menu
@@ -98,9 +172,9 @@ export function StoreHeader() {
           onOpen={() => setOpenMenu('cats')}
           onClose={() => setOpenMenu(null)}
           items={[
-            ['Alimento seco', '/productos?species=cat&q=Alimento+seco'],
-            ['Alimento húmedo', '/productos?species=cat&q=Alimento+húmedo'],
-            ['Snacks', '/productos?species=cat&q=Snacks'],
+            ['Alimento seco', { species: 'cat', q: 'Alimento seco' }],
+            ['Alimento húmedo', { species: 'cat', q: 'Alimento húmedo' }],
+            ['Snacks', { species: 'cat', q: 'Snacks' }],
           ]}
         />
         <Menu
@@ -109,12 +183,12 @@ export function StoreHeader() {
           onOpen={() => setOpenMenu('care')}
           onClose={() => setOpenMenu(null)}
           items={[
-            ['Piedras y arenas', '/productos?q=Piedras+y+arenas'],
-            ['Pañales', '/productos?q=Pañales'],
-            ['Perfumes', '/productos?q=Perfumes'],
-            ['Cepillos', '/productos?q=Cepillos'],
-            ['Shampoos', '/productos?q=Shampoos'],
-            ['Bolsas', '/productos?q=Bolsas'],
+            ['Piedras y arenas', { q: 'Piedras y arenas' }],
+            ['Pañales', { q: 'Pañales' }],
+            ['Perfumes', { q: 'Perfumes' }],
+            ['Cepillos', { q: 'Cepillos' }],
+            ['Shampoos', { q: 'Shampoos' }],
+            ['Bolsas', { q: 'Bolsas' }],
           ]}
         />
         <Menu
@@ -123,18 +197,24 @@ export function StoreHeader() {
           onOpen={() => setOpenMenu('accessories')}
           onClose={() => setOpenMenu(null)}
           items={[
-            ['Transportadoras', '/productos?q=Transportadoras'],
+            ['Transportadoras', { q: 'Transportadoras' }],
             [
               'Collares, correas y arneses',
-              '/productos?q=Collares%2C+correas+y+arneses',
+              { q: 'Collares, correas y arneses' },
             ],
-            ['Juguetes', '/productos?q=Juguetes'],
-            ['Camas', '/productos?q=Camas'],
-            ['Rascadores', '/productos?q=Rascadores'],
-            ['Comederos', '/productos?q=Comederos'],
-            ['Ropa', '/productos?q=Ropa'],
+            ['Juguetes', { q: 'Juguetes' }],
+            ['Camas', { q: 'Camas' }],
+            ['Rascadores', { q: 'Rascadores' }],
+            ['Comederos', { q: 'Comederos' }],
+            ['Ropa', { q: 'Ropa' }],
           ]}
         />
+        <HomeSectionButton
+          targetId="location-title"
+          className="header-location"
+        >
+          ¿Dónde estamos?
+        </HomeSectionButton>
       </nav>
     </header>
   );
@@ -143,38 +223,75 @@ export function StoreHeader() {
 function Menu({
   label,
   items,
+  children,
   open,
   onOpen,
   onClose,
 }: {
   label: string;
-  items: Array<[string, string]>;
+  items?: Array<[string, CatalogSelection]>;
+  children?: ReactNode;
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
 }) {
+  const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div className="store-nav-menu">
+    <div
+      className={children ? 'header-contact' : 'store-nav-menu'}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') onOpen();
+      }}
+      onPointerLeave={(event) => {
+        if (
+          event.pointerType === 'mouse' &&
+          open &&
+          !event.currentTarget.contains(document.activeElement)
+        )
+          onClose();
+      }}
+      onBlur={(event) => {
+        if (open && !event.currentTarget.contains(event.relatedTarget))
+          onClose();
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          onClose();
+          trigger.current?.focus();
+        }
+      }}
+    >
       <button
         type="button"
         aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => (open ? onClose() : onOpen())}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
+        aria-controls={panelId}
+        onClick={(event) => {
+          if (
+            event.nativeEvent instanceof PointerEvent &&
+            event.nativeEvent.pointerType === 'mouse'
+          )
+            onOpen();
+          else if (open) onClose();
+          else onOpen();
         }}
+        ref={trigger}
       >
         {label}
       </button>
-      {open && (
-        <div className="store-nav-panel" role="menu" aria-label={label}>
-          {items.map(([name, href]) => (
-            <Link key={name} href={href} role="menuitem" onClick={onClose}>
-              {name}
-            </Link>
-          ))}
-        </div>
-      )}
+
+      <div
+        className={children ? 'contact-panel' : 'store-nav-panel'}
+        id={panelId}
+        hidden={!open}
+      >
+        {children}
+        {items?.map(([name, selection]) => (
+          <CatalogLink key={name} selection={selection} onSelect={onClose}>
+            {name}
+          </CatalogLink>
+        ))}
+      </div>
     </div>
   );
 }

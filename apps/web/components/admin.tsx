@@ -495,7 +495,7 @@ function ProductSalesFields({ product }: { product: Product | null }) {
       <label>
         <input
           type="checkbox"
-          role="switch"
+          {...{ switch: '' }}
           name="looseEnabled"
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
@@ -898,6 +898,24 @@ function PromotionsAdmin({ run }: { run: Run }) {
   const [error, setError] = useState('');
   const [formKey, setFormKey] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  async function move(from: string, to: string) {
+    if (from === to) return;
+    setError('');
+    try {
+      setItems(
+        await run<Promotion[]>(
+          '/admin/promotions/order',
+          { from, to, expectedIds: items.map((item) => item.id) },
+          'PATCH',
+        ),
+      );
+    } catch (e) {
+      await load();
+      setError((e as Error).message);
+    }
+  }
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -933,10 +951,7 @@ function PromotionsAdmin({ run }: { run: Run }) {
       <h1 className="page-title">Promociones</h1>
       <section className="panel">
         <h2>Agregar promoción</h2>
-        <p>
-          Subí la imagen y aparecerá en el carrusel del inicio. Las más
-          recientes se muestran primero.
-        </p>
+        <p>Las promociones nuevas se agregan al principio del carrusel.</p>
         <Form
           key={formKey}
           onSubmit={async (f) => {
@@ -968,6 +983,12 @@ function PromotionsAdmin({ run }: { run: Run }) {
       </section>
       <section className="panel" aria-labelledby="promotions-title">
         <h2 id="promotions-title">Todas las promociones</h2>
+        {items.length > 1 && (
+          <p>
+            Arrastrá una tarjeta a la posición deseada o usá las flechas. El
+            orden se guarda automáticamente.
+          </p>
+        )}
         {error && (
           <div role="alert">
             <p className="error">{error}</p>
@@ -983,8 +1004,38 @@ function PromotionsAdmin({ run }: { run: Run }) {
         ) : (
           <div className="promotions-grid">
             {items.map((item, index) => (
-              <article key={item.id} className="promotion-card">
+              <article
+                key={item.id}
+                className="promotion-card"
+                draggable={items.length > 1}
+                data-drop-target={
+                  (over === item.id && dragged !== item.id) || undefined
+                }
+                onDragStart={(e) => {
+                  setDragged(item.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', item.id);
+                }}
+                onDragOver={(e) => {
+                  if (dragged) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setOver(item.id);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragged) void move(dragged, item.id);
+                  setDragged(null);
+                  setOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragged(null);
+                  setOver(null);
+                }}
+              >
                 <img
+                  draggable={false}
                   src={media(item.imageKey)}
                   width={item.width}
                   height={item.height}
@@ -995,6 +1046,24 @@ function PromotionsAdmin({ run }: { run: Run }) {
                   {item.active ? 'Habilitada' : 'Deshabilitada'}
                 </p>
                 <div className="promotion-actions">
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={index === 0}
+                    aria-label={`Adelantar promoción ${index + 1}`}
+                    onClick={() => move(item.id, items[index - 1]!.id)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={index === items.length - 1}
+                    aria-label={`Atrasar promoción ${index + 1}`}
+                    onClick={() => move(item.id, items[index + 1]!.id)}
+                  >
+                    ↓
+                  </button>
                   <button type="button" onClick={() => change(item)}>
                     {item.active ? 'Deshabilitar' : 'Habilitar'}
                   </button>
@@ -1956,7 +2025,10 @@ function SettingsAdmin({
               '/admin/store',
               {
                 name: value(f, 'name'),
-                whatsappNumber: value(f, 'whatsappNumber'),
+                whatsappNumber: value(f, 'whatsappNumber').replace(
+                  /[\s()-]/g,
+                  '',
+                ),
                 address: value(f, 'address'),
                 hours: value(f, 'hours'),
                 deliveryAreaText: value(f, 'deliveryAreaText'),
