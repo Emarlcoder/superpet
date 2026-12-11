@@ -153,7 +153,13 @@ export class MediaController {
       })
       .from(s.promotions)
       .where(eq(s.promotions.active, true))
-      .orderBy(...promotionOrder);
+      // An API rollout can precede migration 0005. Missing JSON keys sort as
+      // NULL so the previous newest-first order still serves existing banners.
+      .orderBy(
+        sql`(to_jsonb(${s.promotions}) ->> 'position')::integer`,
+        desc(s.promotions.createdAt),
+        desc(s.promotions.id),
+      );
     return items.map((item) => ({
       ...item,
       imageUrl: publicImageUrl(item.imageKey),
