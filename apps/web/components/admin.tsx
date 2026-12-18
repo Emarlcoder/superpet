@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
+import { ScheduleEditor } from './admin/schedule-editor';
 import { Dashboard } from './admin/dashboard';
 import { InventoryAdmin } from './admin/inventory';
 import { operationLabel, readAttempt, type StockFilter } from './admin/stock';
@@ -1786,14 +1787,20 @@ function SettingsAdmin({
                   '',
                 ),
                 address: value(f, 'address'),
-                hours: value(f, 'hours'),
+                hours: store.weeklyHours ? '' : store.hours,
+                weeklyHours: store.weeklyHours,
+                closedDates: store.closedDates,
                 deliveryAreaText: value(f, 'deliveryAreaText'),
                 deliveryConditions: value(f, 'deliveryConditions'),
                 expectedVersion: store.version,
               },
               'PATCH',
             );
-            setStore(await api<Store>('/admin/store'));
+            setStore({
+              ...store,
+              hours: store.weeklyHours ? '' : store.hours,
+              version: store.version + 1,
+            });
           } catch (e) {
             report((e as Error).message);
           }
@@ -1812,12 +1819,7 @@ function SettingsAdmin({
           defaultValue={store.address}
           required={false}
         />
-        <Field
-          name="hours"
-          label="Horarios"
-          defaultValue={store.hours}
-          required={false}
-        />
+        <ScheduleEditor store={store} change={setStore} />
         <Field
           name="deliveryAreaText"
           label="Zona de envío"

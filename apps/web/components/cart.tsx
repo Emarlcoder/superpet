@@ -1,4 +1,5 @@
 'use client';
+import { StoreHours } from './store-hours';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError, media, money, type Store } from '../lib/api';
@@ -529,6 +530,7 @@ export function Cart() {
                       <>
                         <strong>Retiro en local</strong>
                         {store?.address && <p>{store.address}</p>}
+                        {store && <StoreHours store={store} />}
                         <p>Coordiná el horario de retiro por WhatsApp.</p>
                       </>
                     )}

@@ -254,3 +254,65 @@ test('restored operation epoch blocks replay and permits history review', async 
   await expect(page.getByText('Registro de bolsas')).toBeVisible();
   await expect(page.getByText('Revisar apertura')).toHaveCount(0);
 });
+test('weekly hours and closures survive saving and override regular hours', async ({
+  page,
+}) => {
+  let store = {
+    name: 'Local',
+    whatsappNumber: '',
+    address: '',
+    hours: 'Horario anterior',
+    deliveryAreaText: 'Zona',
+    deliveryConditions: '',
+    version: 2,
+  };
+  const writes: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/admin/store', (r) => {
+    if (r.request().method() === 'PATCH') {
+      const body = r.request().postDataJSON();
+      writes.push(body);
+      store = { ...body, version: store.version + 1 };
+    }
+    return r.fulfill({ json: store });
+  });
+  await page.goto('/admin');
+  const settings = page.getByRole('button', {
+    name: 'Configuración',
+    exact: true,
+  });
+  await settings.click();
+  await expect(page.getByText(/Horario anterior/)).toBeVisible();
+  await page.getByLabel('Lunes', { exact: true }).check();
+  await page.getByLabel('Desde Lunes turno 1').fill('09:00');
+  await page.getByLabel('Hasta Lunes turno 1').fill('13:00');
+  await page.getByText('+ Agregar turno').click();
+  await page.getByLabel('Desde Lunes turno 2').fill('12:00');
+  await page.getByLabel('Hasta Lunes turno 2').fill('18:00');
+  await page.getByText('Guardar configuración').click();
+  await expect(page.getByText(/Cada turno debe/)).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await page.getByLabel('Desde Lunes turno 2').fill('15:00');
+  await page.getByText('Copiar a martes–viernes').click();
+  await page.locator('.calendar [aria-current=date]').press('Space');
+  await page.getByLabel('Mes siguiente').click();
+  await page.locator('.calendar button').first().click();
+  await fits(page);
+  await page.getByText('Guardar configuración').click();
+  await expect(page.getByText('Operación guardada.')).toBeVisible();
+  expect(writes[0]).toMatchObject({ expectedVersion: 2, hours: '' });
+  await page.reload();
+  await settings.click();
+  await expect(page.getByLabel('Desde Viernes turno 2')).toHaveValue('15:00');
+  await expect(page.getByLabel('Sábado', { exact: true })).not.toBeChecked();
+  await expect(page.locator('.closure')).toHaveCount(2);
+  await page.locator('.closure button').last().click();
+  await page.getByText('Guardar configuración').click();
+  await expect(page.getByText('Operación guardada.')).toBeVisible();
+  expect(writes[1]?.closedDates).toHaveLength(1);
+  await page.route('**/api/v1/store', (r) => r.fulfill({ json: store }));
+  await page.goto('/');
+  await page.getByText('Hoy cerrado por feriado').click();
+  await expect(page.locator('.store-hours')).toContainText(
+    '09:00–13:00 y 15:00–18:00',
+  );
+});

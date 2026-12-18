@@ -111,3 +111,9 @@ El usuario confirmó identidad existente y señaló Instagram @superpet.uy como 
 
 Pendientes funcionales: correcciones/devoluciones de realizadas, precio acordado tras cambios de catálogo, política de datos y recuperación de administrador. Datos comerciales pendientes: contacto/local, catálogo real y pesos, imágenes y condiciones. Diseño técnico pendiente: entidades detalladas, contratos API, infraestructura y backlog final. Este mapa no cierra toda la planificación.
 
+
+### Configuración de horarios
+
+En Administración → Configuración, activar cada día abierto y elegir desde y hasta. Se puede agregar otro turno y copiar el lunes de martes a viernes. Al publicar una semana, los días sin marcar quedan cerrados. Para volver a dejar el horario sin publicar, usar «Quitar horario semanal». En Feriados y cierres, navegar por mes y seleccionar las fechas sin atención. Para cancelar un cierre, pulsar de nuevo la fecha o usar «Quitar». Confirmar con «Guardar configuración».
+
+El pie de tienda y la opción de retiro muestran el horario de hoy, la semana desplegable y los cierres desde hoy. La fecha corresponde a Uruguay. Los feriados se eligen manualmente.

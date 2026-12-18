@@ -1,3 +1,4 @@
+import { FooterHours } from '../../components/store-hours';
 import { SkipToContent } from '../../components/skip-to-content';
 import { HomeSectionButton } from '../../components/home-section-button';
 import { CatalogLink } from '../../components/catalog-link';
@@ -16,6 +17,7 @@ export default function StoreLayout({ children }: { children: ReactNode }) {
           <strong>SuperPet</strong>
           <p>El cuidado de todos los días.</p>
           <span>Ciudad de la Costa, Uruguay</span>
+          <FooterHours />
         </div>
         <div>
           <h2>Explorá la tienda</h2>

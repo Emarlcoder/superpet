@@ -45,6 +45,8 @@ export type Store = {
   whatsappNumber: string;
   address: string;
   hours: string;
+  weeklyHours?: { open: string; close: string }[][] | undefined;
+  closedDates?: string[] | undefined;
   deliveryAreaText: string;
   deliveryConditions: string;
   version: number;
