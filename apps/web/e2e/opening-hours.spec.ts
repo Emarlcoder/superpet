@@ -59,9 +59,48 @@ test('homepage updates at closing time and skips holidays without reloading', as
   );
   await page.clock.fastForward(86400000);
   await expect(banner).toContainText('Cerrado por feriado');
+  await banner.click();
+  await expect(page.locator('.hours-panel [aria-current] dd')).toHaveText(
+    'Cerrado por feriado',
+  );
+  await banner.click();
+  await expect(page.locator('.hours-panel')).toBeHidden();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test('weekly menu shows shifts and upcoming closures, closes with Escape or outside click', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-21T13:00Z'));
+  await page.route('**/api/v1/store', (r) =>
+    r.fulfill({
+      json: {
+        ...store,
+        closedDates: ['2026-12-28', '2026-12-19', '2026-12-25'],
+      },
+    }),
+  );
+  await page.goto('/');
+  const toggle = page.locator('.hours-menu summary');
+  const panel = page.locator('.hours-panel');
+  await toggle.press('Enter');
+  await expect(panel.locator('dt')).toHaveCount(7);
+  await expect(panel.locator('[aria-current]')).toContainText(
+    '09:00–12:00 y 14:00–18:00',
+  );
+  await expect(panel.locator('time')).toHaveText([
+    '25 de diciembre de 2026',
+    '28 de diciembre de 2026',
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(2, 90);
+  await expect(panel).toBeHidden();
 });

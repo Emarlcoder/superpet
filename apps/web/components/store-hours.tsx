@@ -4,6 +4,7 @@ export { localDay } from '../lib/opening-hours';
 import {
   createContext,
   useContext,
+  useRef,
   type ReactNode,
   useEffect,
   useState,
@@ -27,18 +28,108 @@ export function dateLabel(date: string) {
     timeZone: 'UTC',
   });
 }
-export function StoreHours({ store }: { store: Store }) {
-  const [today, setToday] = useState(localDay);
-  useEffect(() => {
-    const timer = setInterval(() => setToday(localDay()), 60000);
-    return () => clearInterval(timer);
-  }, []);
+function schedule(store: Store, today: string) {
   const dates = (store.closedDates ?? []).filter((d) => d >= today).sort();
   const day = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
   const hours = store.weeklyHours?.map(
     (slots) =>
       slots.map((s) => s.open + '–' + s.close).join(' y ') || 'Cerrado',
   );
+  return { dates, day, hours };
+}
+
+function HoursMenu({
+  store,
+  now,
+  info,
+}: {
+  store: Store;
+  now: Date;
+  info: NonNullable<ReturnType<typeof openingStatus>>;
+}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const today = localDay(now);
+  const { dates, day, hours } = schedule(store, today);
+  useEffect(() => {
+    const element = menu.current!;
+    function closeOutside(event: Event) {
+      if (element.open && !element.contains(event.target as Node))
+        element.open = false;
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && element.open) {
+        element.open = false;
+        element.querySelector('summary')?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  return (
+    <details ref={menu} className="hours-menu">
+      <summary className="store-announcement" title="Horarios y feriados">
+        <span role="status">
+          <strong className={info.open ? 'is-open' : 'is-closed'}>
+            {info.status}
+          </strong>{' '}
+          · {info.detail}
+        </span>
+      </summary>
+      <section
+        className="hours-panel"
+        aria-label="Horarios y feriados"
+        tabIndex={0}
+      >
+        <h2>Horarios del local</h2>
+        {hours ? (
+          <dl>
+            {hours.map((text, i) => (
+              <div key={i} aria-current={i === day ? 'date' : undefined}>
+                <dt>
+                  {weekdays[i]}
+                  {i === day && <small>Hoy</small>}
+                </dt>
+                <dd>
+                  {i === day && dates.includes(today)
+                    ? 'Cerrado por feriado'
+                    : text}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p>{store.hours || 'Sin horario semanal publicado.'}</p>
+        )}
+        <h3>Feriados y cierres</h3>
+        {dates.length ? (
+          <ul>
+            {dates.map((d) => (
+              <li key={d}>
+                <time dateTime={d}>{dateLabel(d)}</time>
+                <b>Cerrado</b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No hay próximos cierres programados.</p>
+        )}
+      </section>
+    </details>
+  );
+}
+export function StoreHours({ store }: { store: Store }) {
+  const [today, setToday] = useState(localDay);
+  useEffect(() => {
+    const timer = setInterval(() => setToday(localDay()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const { dates, day, hours } = schedule(store, today);
   if (!hours && !store.hours && !dates.length) return null;
   return (
     <details className="store-hours">
@@ -122,18 +213,10 @@ export function StoreAnnouncement() {
     };
   }, []);
   const info = store && openingStatus(store, now);
+  if (store && info) return <HoursMenu store={store} now={now} info={info} />;
   return (
     <div className="store-announcement" role="status">
-      {info ? (
-        <>
-          <strong className={info.open ? 'is-open' : 'is-closed'}>
-            {info.status}
-          </strong>{' '}
-          · {info.detail}
-        </>
-      ) : (
-        'Retiro en el local · Envíos a coordinar · Ciudad de la Costa'
-      )}
+      Retiro en el local · Envíos a coordinar · Ciudad de la Costa
     </div>
   );
 }

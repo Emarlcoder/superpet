@@ -2438,3 +2438,95 @@ summary {
     max-width: 520px;
   }
 }
+
+.hours-menu {
+  position: relative;
+  margin: 0;
+}
+.hours-menu summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.hours-menu summary::-webkit-details-marker {
+  display: none;
+}
+.hours-menu summary:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+.hours-menu summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  flex: none;
+}
+.hours-menu[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.hours-panel {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(410px, calc(100% - 1rem));
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 60;
+  color: var(--ink);
+  background: white;
+  padding: 1rem;
+  border-radius: 0 0 16px 16px;
+  box-shadow: 0 12px 34px #10253633;
+  font-size: 0.9rem;
+}
+.hours-panel h2,
+.hours-panel h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+.hours-panel h3 {
+  margin-top: 0.85rem;
+}
+.hours-panel dl div,
+.hours-panel li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.46rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.hours-panel dt {
+  flex: none;
+  font-weight: 600;
+}
+.hours-panel dd {
+  text-align: right;
+}
+.hours-panel [aria-current] {
+  border-radius: 8px;
+  background: var(--aqua);
+  color: #07554f;
+  font-weight: bold;
+}
+.hours-panel small {
+  margin-left: 0.45rem;
+  font-weight: 400;
+}
+.hours-panel li {
+  border-top: 1px solid #dfebee;
+}
+.hours-panel li b {
+  color: #a42d21;
+  font-size: 0.83rem;
+}
