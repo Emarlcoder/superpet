@@ -1,5 +1,39 @@
 # Estado de desarrollo
 
+## Sprint 5 — administración e inventario
+
+El panel abre en Resumen. Las compras pendientes y realizadas se cuentan sobre todo el historial. Los avisos usan únicamente presentaciones activas de productos publicados. «Sin disponibilidad» significa menos de una unidad o menos de 1000 g para suelto. «Stock bajo» indica que queda al menos una unidad vendible y el saldo es menor o igual al mínimo. Los grupos son excluyentes. Las presentaciones inactivas se conservan en Inventario para consulta y gestión. El resumen se actualiza al entrar o pulsar Actualizar.
+
+El inventario permite filtrar por nombre, SKU, presentación y disponibilidad. Se muestran los últimos 100 movimientos de la presentación elegida, con motivo y hora de Uruguay. Los conteos, ajustes, ingresos, mínimos y aperturas muestran una confirmación antes de ejecutar. La apertura informa el descuento de bolsas y los gramos que se sumarán. El servidor vuelve a comprobar las condiciones dentro de la transacción.
+
+Si se interrumpe una escritura de inventario, la pestaña conserva en sessionStorage la operación, motivo, clave de idempotencia y época. No ingresar datos personales en el motivo. Verificar el historial antes de resolver. «Resolver el mismo intento» requiere confirmación y puede ejecutar la operación si nunca llegó al servidor. Una época distinta impide el reenvío. «Ya verifiqué el historial» descarta el aviso sin enviar una operación. Cerrar la pestaña o borrar sus datos pierde esta recuperación. Si no se puede guardar el intento, no se envía. El resto de operaciones administrativas mantiene el comportamiento anterior.
+
+Publicar la API antes del panel. No hay migraciones. Las pruebas del panel en `apps/web/e2e/admin.spec.ts` usan respuestas simuladas. Las verificaciones HTTP y PostgreSQL se encuentran en `apps/api/test/commerce.test.mjs`.
+
+## Sprint 4 — carrito, revisión y WhatsApp
+
+La edición del carrito permite deshacer la última eliminación hasta la siguiente modificación o revisión. La revisión consulta la configuración y la cotización antes de habilitar la coordinación. Los precios unitarios, importes por línea y subtotal revisados provienen de la misma cotización. Los cambios frente al carrito se destacan y el envío queda fuera del subtotal. La cotización vencida se puede actualizar conservando el contacto. El servidor sigue validando precio, catálogo y disponibilidad.
+
+La coordinación exige nombre normalizado y teléfono internacional con prefijo editable. Conserva el intento antes del POST y permite resolver una respuesta incierta aunque haya vencido la cotización original. La confirmación muestra la referencia y el mensaje. Si el texto codificado supera 1800 caracteres, se ofrece copiar el detalle antes de abrir el enlace breve. Para los demás pedidos se intenta abrir el chat tras guardar la referencia. El cliente envía el mensaje y la solicitud sigue pendiente sin reserva. Preparar otro pedido limpia el contacto de la interfaz y conserva el carrito.
+
+Las pruebas en `apps/web/e2e/shopping.spec.ts` interceptan WhatsApp y simulan la API. Cubren cambios de precio, vencimiento, edición y deshacer, validación, falta de destino, recuperación tras un corte y copia manual de mensajes largos.
+
+## Sprint 3 — búsqueda, filtros y ficha
+
+La URL de `/productos` conserva búsqueda, especie, categoría, marca, orden y filtros de suelto y disponibilidad. Los enlaces anteriores de `/productos/filtro/...` redirigen al formato actual. Al volver desde la ficha en la misma navegación se consultan nuevamente las páginas cargadas y se recupera la posición. La posición se guarda en memoria y se pierde al recargar. No se guardan precios ni stock en ese registro.
+
+La búsqueda por nombre ignora mayúsculas y tildes de vocales, distingue la ñ y conserva el significado literal de % y _. El buscador del encabezado ofrece hasta cuatro sugerencias a partir de dos caracteres. El catálogo solicita el total de coincidencias en la primera página. Los filtros se aplican en PostgreSQL antes de paginar. El orden por precio sigue tomando la bolsa o unidad. La ficha ofrece ampliación de fotos y hasta cuatro productos disponibles de la misma categoría, filtrados por especie si hay una sola.
+
+Para publicar, actualizar primero la API. Una versión anterior rechaza los parámetros nuevos. No se requieren migraciones. Las pruebas de navegador de descubrimiento en `apps/web/e2e/discovery.spec.ts` usan respuestas simuladas. Las pruebas de SQL y HTTP están en `apps/api/test/commerce.test.mjs`.
+
+## Sprint 1 — disponibilidad y recuperación del carrito
+
+Inicio y catálogo muestran precio y disponibilidad por presentación. La ficha prioriza la unidad disponible y permite elegir suelto cuando se agotan las bolsas. Los controles de cantidad usan el máximo devuelto por la API y muestran un subtotal estimado. El carrito rechaza una línea nueva al llegar a 50.
+
+Al recuperar una solicitud incierta en la misma pestaña se muestran los artículos de la cotización original, incluso si otra pestaña vació el carrito. El reintento conserva cuerpo, clave y época originales. Si el navegador no permite guardar el intento inicial, no se envía la solicitud. La recuperación sigue limitada a la sesión de la pestaña y al plazo de 24 horas.
+
+Pruebas de navegador en `apps/web/e2e/shopping.spec.ts`. Con dependencias instaladas, ejecutar `pnpm --filter @superpet/web exec playwright install chromium` y luego `pnpm --filter @superpet/web test:browser`. Para usar Chrome instalado en PowerShell, definir `$env:PW_CHANNEL='chrome'` antes del segundo comando. Cerrar el servidor Next de desarrollo de este checkout antes de ejecutar la suite, que inicia su propia instancia en 127.0.0.1:3217. Playwright simula la API y la apertura de WhatsApp. La persistencia e idempotencia en PostgreSQL se verifican por separado con las pruebas de la API.
+
 ## Publicaciones y venta suelta — 2026-09-15
 
 Cada tamaño de bolsa/artículo se carga como publicación independiente con fotos y descripción propias. El formulario incluye precio por bolsa/unidad y switch «También se vende por kilo suelto»; al activarlo requiere precio/kg y peso de bolsa en kg (hasta tres decimales). Guardado atómico de producto, precios, SKU internos, stock inicial cero y vínculo de apertura. No hay alta manual de presentaciones ni relaciones en Inventario. Activar/desactivar suelto preserva SKU, stock e historial; abrir bolsas sigue siendo una acción física explícita. Catálogo muestra y ordena por precio de bolsa/unidad, con compra por kilo opcional en ficha.
@@ -62,7 +96,7 @@ Las imágenes usan reserva con vencimiento y generación para excluir finalizaci
 - El número real de WhatsApp, dirección, horarios, catálogo y administrador definitivos aún deben proporcionarse. La coordinación externa completa se comprobará con la configuración real; no se inventaron contactos.
 - R2 y Resend requieren configuración y pruebas reales de permisos/entrega. La aceptación de Resend no acredita entrega en bandeja.
 - Falta ampliar automatización de navegador y revisar accesibilidad de todos los flujos; las comprobaciones manuales anteriores no son una auditoría integral.
-- Los reintentos administrativos conservan claves mientras el panel está abierto; después de recargar una operación de resultado incierto se debe consultar el historial antes de repetirla. El carrito conserva contacto/intento en sessionStorage hasta 24 horas; no garantiza recuperación entre dispositivos ni tras cerrar la pestaña.
+- Fuera de Inventario, los reintentos administrativos conservan claves mientras el panel está abierto. Después de recargar una operación de resultado incierto se debe consultar el historial antes de repetirla. El carrito conserva contacto/intento en sessionStorage hasta 24 horas. No garantiza recuperación entre dispositivos ni tras cerrar la pestaña.
 - Hay historial comercial y contadores de acceso, pero falta una bitácora dedicada de eventos de seguridad. No se ha ensayado carga, cold start productivo ni restauración.
 - Dominios, servicios reales, permisos productivos, mantenimiento periódico, backups y restauración siguen diferidos por el usuario. Indexación desactivada hasta lanzamiento.
 

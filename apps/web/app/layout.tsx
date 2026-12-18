@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-UY">
+    <html lang="es-UY" data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   );

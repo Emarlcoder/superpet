@@ -1,6 +1,6 @@
-import { notFound } from 'next/navigation';
-import { Catalog } from '../../../../../components/catalog';
-import { readCatalogPath } from '../../../../../lib/catalog-path';
+import { notFound, redirect } from 'next/navigation';
+
+import { catalogHref, readCatalogPath } from '../../../../../lib/catalog-path';
 export default async function Page({
   params,
 }: {
@@ -9,5 +9,5 @@ export default async function Page({
   const { segments } = await params;
   const initial = readCatalogPath(segments);
   if (!initial) notFound();
-  return <Catalog key={JSON.stringify(segments)} initial={initial} />;
+  redirect(catalogHref(initial));
 }

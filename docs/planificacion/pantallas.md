@@ -55,7 +55,7 @@ Conservar el carrito al abrir WhatsApp. Cambiar productos después de crear una 
 
 ## Navegación administrativa
 
-Un administrador autenticado. Menú propuesto: Resumen, Compras pendientes, Historial de compras, Nueva venta, Productos, Categorías y marcas, Inventario, Configuración. Cerrar sesión accesible. En móvil, tablas se adaptan a tarjetas o columnas esenciales sin esconder acciones críticas.
+Implementación local de Sprint 5 para un administrador autenticado. El panel integrado en /admin abre en Resumen, con accesos por estado a Compras e Inventario. Catálogo, Promociones, Configuración y Seguridad se mantienen en el mismo menú. El historial de compras y las ventas manuales se gestionan en Compras. El inventario muestra saldos por SKU, mínimos, búsqueda, motivos y confirmación de operaciones. Ver [estado de desarrollo](../desarrollo/estado.md) para la recuperación tras cortes. Las rutas y acciones adicionales de la tabla siguen siendo propuestas.
 
 | ID | Pantalla / ruta propuesta | Contenido y acciones |
 | --- | --- | --- |

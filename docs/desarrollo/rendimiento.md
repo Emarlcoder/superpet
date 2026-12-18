@@ -1,5 +1,21 @@
 # Rendimiento: optimizaciones locales
 
+## Sprint 2 — acceso al catálogo desde el inicio
+
+Los accesos ilustrados a perros y gatos se entregan con la página inicial. Categorías y marcas comparten una consulta de filtros por renderizado. Los productos se sirven con un límite de Suspense independiente, sin cambiar la política de precios y disponibilidad. La imagen del logo se adapta al ancho del encabezado. Las fotos usan las variantes públicas existentes. El mapa se solicita al pulsar «Ver mapa del local».
+
+Comparación local en Chrome con Next en desarrollo, 360 × 780, sin promociones, cuatro productos de prueba, respuesta de productos demorada 1500 ms y filtros demorados 30 ms. Se descartó la primera navegación de cada serie. Se observó con requestAnimationFrame el primer cuadro en que .pet-links tenía altura positiva desde el inicio de la navegación.
+
+| Medida | Antes | Después |
+| --- | --- | --- |
+| Altura del encabezado cerrado | 414 px | 194 px |
+| Aparición de accesos por mascota (ms) | 1670, 1702, 1621 | 178, 228, 209 |
+| Mediana de aparición | 1670 ms | 209 ms |
+
+Esta prueba aísla la dependencia del catálogo. No mide interactividad, LCP, CLS ni experiencia en producción. Las pruebas Playwright verifican el menú, los filtros por especie, la carga del mapa y el ancho de página entre 320 y 1280 px. Usan una API local de lectura en el puerto 3218 para el renderizado de inicio y Next en el puerto 3217.
+
+## Etapas anteriores
+
 Implementación local, pendiente de publicación y medición final en Vercel.
 
 ## Cambios

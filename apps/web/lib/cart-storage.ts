@@ -8,6 +8,7 @@ export type CartItem = {
   saleUnit: 'unit' | 'kg';
   priceMinor: string;
 };
+export const MAX_LINES = 50;
 const CART = 'superpet-cart';
 
 export function loadCart(): CartItem[] {
@@ -28,13 +29,18 @@ export function loadCart(): CartItem[] {
               typeof l.priceMinor === 'string' &&
               /^\d{1,12}$/.test(l.priceMinor),
           )
-          .slice(0, 50)
+          .slice(0, MAX_LINES)
       : [];
   } catch {
     return [];
   }
 }
 export function saveCart(items: CartItem[]) {
-  localStorage.setItem(CART, JSON.stringify(items));
+  try {
+    localStorage.setItem(CART, JSON.stringify(items));
+  } catch {
+    return false;
+  }
   window.dispatchEvent(new Event('cart-update'));
+  return true;
 }

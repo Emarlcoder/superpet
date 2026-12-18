@@ -1,23 +1,22 @@
-import type { CatalogSelection } from './catalog-path';
-const key = 'superpet.catalog.filters';
-let current: CatalogSelection = {};
-export const catalogNavigation = 'superpet:catalog-navigation';
-export function readCatalogSession(): CatalogSelection {
-  try {
-    return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? current;
-  } catch {
-    return current;
-  }
+// Keep only navigation metadata in this tab. Re-fetch prices and availability on return.
+let previous:
+  { url: string; slug: string; pages: number; y: number } | undefined;
+export function rememberCatalog(slug: string, pages: number) {
+  previous = {
+    url: location.pathname + location.search,
+    slug,
+    pages,
+    y: window.scrollY,
+  };
 }
-export function saveCatalogSession(selection: CatalogSelection) {
-  current = selection;
-  try {
-    sessionStorage.setItem(key, JSON.stringify(selection));
-  } catch {
-    /* Keep filters in memory if storage is unavailable. */
-  }
+export function catalogReturn(slug: string) {
+  return previous?.slug === slug ? previous.url : '/productos';
 }
-export function selectCatalog(selection: CatalogSelection) {
-  saveCatalogSession(selection);
-  window.dispatchEvent(new Event(catalogNavigation));
+export function resumeCatalog() {
+  return previous?.url === location.pathname + location.search
+    ? previous
+    : undefined;
+}
+export function forgetCatalog() {
+  previous = undefined;
 }

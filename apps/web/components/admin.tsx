@@ -7,6 +7,9 @@ import {
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
+import { Dashboard } from './admin/dashboard';
+import { InventoryAdmin } from './admin/inventory';
+import { operationLabel, readAttempt, type StockFilter } from './admin/stock';
 import { refreshPublicContent } from '../app/admin/refresh-public';
 import {
   api,
@@ -35,10 +38,11 @@ type Session = {
   expiresAt: string;
   lastActivityAt: string;
 };
-type Run = <T = unknown>(
+export type Run = <T = unknown>(
   path: string,
   body?: unknown,
   method?: string,
+  retryKey?: string,
 ) => Promise<T>;
 function Form({
   onSubmit,
@@ -189,21 +193,62 @@ function Field({
 export function Admin() {
   const [session, setSession] = useState<Session | null>(null),
     [checking, setChecking] = useState(true),
-    [tab, setTab] = useState('purchases'),
+    [tab, setTab] = useState('dashboard'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState('');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [skuId, setSkuId] = useState('');
+  const [orderStatus, setOrderStatus] = useState('pending');
+  const [unresolved, setUnresolved] = useState(false);
+  const running = useRef(false);
+  useEffect(() => {
+    if (session)
+      try {
+        setUnresolved(!!readAttempt());
+      } catch {
+        setUnresolved(true);
+      }
+  }, [session]);
+  function navigate(
+    key: string,
+    filter: StockFilter = 'all',
+    sku = '',
+    status = 'pending',
+  ) {
+    setTab(key);
+    setStockFilter(filter);
+    setSkuId(sku);
+    setOrderStatus(status);
+    setError('');
+    setNotice('');
+  }
   const pending = useRef(new Map<string, string>());
   useEffect(() => {
     if (!session) return;
+    const controller = new AbortController();
     const poll = setInterval(() => {
-      api<Session>('/auth/me')
-        .then(setSession)
+      api<Session>('/auth/me', {
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(30000),
+        ]),
+      })
+        .then((next) => {
+          if (!controller.signal.aborted)
+            setSession((current) => (current ? next : null));
+        })
         .catch((e) => {
-          if (e instanceof ApiError && e.status === 401) setSession(null);
+          if (
+            !controller.signal.aborted &&
+            e instanceof ApiError &&
+            e.status === 401
+          )
+            setSession(null);
         });
     }, 60000);
     return () => {
+      controller.abort();
       clearInterval(poll);
     };
   }, [session]);
@@ -214,77 +259,85 @@ export function Admin() {
       .finally(() => setChecking(false));
   }, []);
   const run = useCallback<Run>(
-    async (path, body, method = 'POST') => {
+    async (path, body, method = 'POST', retryKey) => {
+      if (running.current) throw new Error('Hay otra operación en curso.');
+      running.current = true;
       setBusy(true);
-      setError('');
-      setNotice('');
-      let serialized = JSON.stringify(body);
-      if (body instanceof FormData) {
-        const fields = [];
-        for (const [name, value] of body.entries())
-          fields.push([
-            name,
-            typeof value === 'string'
-              ? value
-              : Array.from(
-                  new Uint8Array(
-                    await crypto.subtle.digest(
-                      'SHA-256',
-                      await value.arrayBuffer(),
-                    ),
-                  ),
-                )
-                  .map((n) => n.toString(16).padStart(2, '0'))
-                  .join(''),
-          ]);
-        serialized = JSON.stringify(fields);
-      }
-      const signature = path + method + serialized;
-      const key = pending.current.get(signature) ?? crypto.randomUUID();
-      pending.current.set(signature, key);
       try {
-        const result = await api(path, {
-          method,
-          headers: {
-            'X-CSRF-Token': session?.csrfToken ?? '',
-            'X-Operation-Epoch': session?.operationEpoch ?? '',
-            'Idempotency-Key': key,
-          },
-          ...(body !== undefined
-            ? { body: body instanceof FormData ? body : JSON.stringify(body) }
-            : {}),
-        });
-        pending.current.delete(signature);
-        if (
-          path.startsWith('/admin/promotions') ||
-          path.startsWith('/admin/taxonomies')
-        ) {
-          // A failed refresh must not turn a committed mutation into a failed save.
-          try {
-            await refreshPublicContent();
-          } catch {
-            /* TTL is the fallback. */
-          }
+        setError('');
+        setNotice('');
+        let serialized = JSON.stringify(body);
+        if (body instanceof FormData) {
+          const fields = [];
+          for (const [name, value] of body.entries())
+            fields.push([
+              name,
+              typeof value === 'string'
+                ? value
+                : Array.from(
+                    new Uint8Array(
+                      await crypto.subtle.digest(
+                        'SHA-256',
+                        await value.arrayBuffer(),
+                      ),
+                    ),
+                  )
+                    .map((n) => n.toString(16).padStart(2, '0'))
+                    .join(''),
+            ]);
+          serialized = JSON.stringify(fields);
         }
-        setNotice('Operación guardada.');
-        setSession((current) =>
-          current
-            ? { ...current, lastActivityAt: new Date().toISOString() }
-            : null,
-        );
-        return result as never;
-      } catch (e) {
-        if (e instanceof ApiError) {
-          if (e.status === 401) setSession(null);
+        const signature = path + method + serialized;
+        const key =
+          retryKey ?? pending.current.get(signature) ?? crypto.randomUUID();
+        if (!retryKey) pending.current.set(signature, key);
+        try {
+          const result = await api(path, {
+            method,
+            headers: {
+              'X-CSRF-Token': session?.csrfToken ?? '',
+              'X-Operation-Epoch': session?.operationEpoch ?? '',
+              'Idempotency-Key': key,
+            },
+            ...(body !== undefined
+              ? { body: body instanceof FormData ? body : JSON.stringify(body) }
+              : {}),
+          });
+          pending.current.delete(signature);
           if (
-            e.status < 500 &&
-            !['RETRY_SAME_ATTEMPT', 'IDEMPOTENCY_IN_PROGRESS'].includes(e.code)
-          )
-            pending.current.delete(signature);
+            path.startsWith('/admin/promotions') ||
+            path.startsWith('/admin/taxonomies')
+          ) {
+            // A failed refresh must not turn a committed mutation into a failed save.
+            try {
+              await refreshPublicContent();
+            } catch {
+              /* TTL is the fallback. */
+            }
+          }
+          setNotice('Operación guardada.');
+          setSession((current) =>
+            current
+              ? { ...current, lastActivityAt: new Date().toISOString() }
+              : null,
+          );
+          return result as never;
+        } catch (e) {
+          if (e instanceof ApiError) {
+            if (e.status === 401) setSession(null);
+            if (
+              e.status < 500 &&
+              !['RETRY_SAME_ATTEMPT', 'IDEMPOTENCY_IN_PROGRESS'].includes(
+                e.code,
+              )
+            )
+              pending.current.delete(signature);
+          }
+          setError((e as Error).message);
+          throw e;
         }
-        setError((e as Error).message);
-        throw e;
       } finally {
+        running.current = false;
         setBusy(false);
       }
     },
@@ -366,7 +419,8 @@ export function Admin() {
         <p>Administración</p>
         <nav aria-label="Administración">
           {[
-            ['purchases', 'Compras pendientes'],
+            ['dashboard', 'Resumen'],
+            ['purchases', 'Compras'],
             ['catalog', 'Catálogo'],
             ['promotions', 'Promociones'],
             ['inventory', 'Inventario'],
@@ -376,11 +430,8 @@ export function Admin() {
             <button
               key={key}
               aria-current={tab === key ? 'page' : undefined}
-              onClick={() => {
-                setTab(key!);
-                setError('');
-                setNotice('');
-              }}
+              disabled={busy}
+              onClick={() => navigate(key!)}
             >
               {label}
             </button>
@@ -388,9 +439,12 @@ export function Admin() {
         </nav>
         <button
           className="secondary"
+          disabled={busy}
           onClick={() =>
             safely(async () => {
               await run('/auth/logout');
+              pending.current.clear();
+              navigate('dashboard');
               setSession(null);
             })
           }
@@ -414,17 +468,38 @@ export function Admin() {
           </p>
         )}
         <fieldset disabled={busy} className="workspace-fieldset">
+          {unresolved && tab !== 'inventory' && (
+            <div className="notice" role="status">
+              Hay una operación de inventario por revisar.{' '}
+              <button onClick={() => navigate('inventory')}>
+                Revisar operación
+              </button>
+            </div>
+          )}
+          {tab === 'dashboard' && (
+            <Dashboard
+              inventory={(filter, id) => navigate('inventory', filter, id)}
+              purchases={(status) => navigate('purchases', 'all', '', status)}
+            />
+          )}
           {tab === 'catalog' && <CatalogAdmin run={run} report={setError} />}{' '}
           {tab === 'promotions' && <PromotionsAdmin run={run} />}
           {tab === 'inventory' && (
             <InventoryAdmin
               run={run}
-              report={setError}
-              openCatalog={() => setTab('catalog')}
+              epoch={session.operationEpoch}
+              initialFilter={stockFilter}
+              initialId={skuId}
+              onPending={setUnresolved}
+              openCatalog={() => navigate('catalog')}
             />
           )}{' '}
           {tab === 'purchases' && (
-            <PurchasesAdmin run={run} report={setError} />
+            <PurchasesAdmin
+              initialStatus={orderStatus}
+              run={run}
+              report={setError}
+            />
           )}{' '}
           {tab === 'store' && <SettingsAdmin run={run} report={setError} />}{' '}
           {tab === 'security' && (
@@ -873,25 +948,6 @@ function CatalogAdmin({
   );
 }
 
-type StockRow = {
-  product: string;
-  sku: {
-    id: string;
-    label: string;
-    saleUnit: 'kg' | 'unit';
-    productId: string;
-    netWeightGrams: string | null;
-  };
-  stock: { skuId: string; quantity: string; version: number; minimum: string };
-};
-type Bulk = {
-  active: boolean;
-  id: string;
-  sourceSkuId: string;
-  targetSkuId: string;
-  gramsPerBag: string;
-  version: number;
-};
 function PromotionsAdmin({ run }: { run: Run }) {
   const [items, setItems] = useState<Promotion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1094,302 +1150,18 @@ function PromotionsAdmin({ run }: { run: Run }) {
   );
 }
 
-function InventoryAdmin({
-  run,
-  report,
-  openCatalog,
-}: {
-  run: Run;
-  report: (s: string) => void;
-  openCatalog: () => void;
-}) {
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
-    'loading',
-  );
-  const [rows, setRows] = useState<StockRow[]>([]),
-    [bulk, setBulk] = useState<Bulk[]>([]),
-    [selected, setSelected] = useState(''),
-    [history, setHistory] = useState<unknown[]>([]);
-  const load = useCallback(async () => {
-    setLoadState('loading');
-    try {
-      const [r, b] = await Promise.all([
-        api<StockRow[]>('/admin/stock'),
-        api<Bulk[]>('/admin/bulk-configs'),
-      ]);
-      setRows(r);
-      setBulk(b);
-      setLoadState('ready');
-    } catch (error) {
-      setLoadState('error');
-      throw error;
-    }
-  }, []);
-  useEffect(() => {
-    load().catch((e) => report(e.message));
-  }, [load, report]);
-  const act = async (fn: () => Promise<unknown>) => {
-    try {
-      await fn();
-      await load();
-    } catch (e) {
-      report((e as Error).message);
-    }
-  };
-  const row = rows.find((r) => r.sku.id === selected);
-  const activeBulk = bulk.filter((b) => b.active);
-  return (
-    <>
-      <h1 className="page-title">Inventario</h1>
-      <p>
-        El alimento suelto se registra en gramos. Las bolsas cerradas, en
-        unidades.
-      </p>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Presentación</th>
-              <th>Existencias</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.sku.id}>
-                <td>{r.product}</td>
-                <td>{r.sku.label}</td>
-                <td>
-                  {r.stock.quantity} {r.sku.saleUnit === 'kg' ? 'g' : 'un.'}
-                  {BigInt(r.stock.quantity) <= BigInt(r.stock.minimum) && (
-                    <strong className="stock-alert"> · Reponer</strong>
-                  )}
-                </td>
-                <td>
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      setSelected(r.sku.id);
-                      api<unknown[]>('/admin/stock/' + r.sku.id + '/movements')
-                        .then(setHistory)
-                        .catch((e) => report(e.message));
-                    }}
-                  >
-                    Gestionar
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {row && (
-        <section className="panel">
-          <h2>
-            {row.product} — {row.sku.label}
-          </h2>
-          <Form
-            onSubmit={(f) =>
-              act(() => {
-                const mode = value(f, 'mode');
-                return mode === 'initial' || mode === 'receipt'
-                  ? run('/admin/inventory/receipts', {
-                      kind: mode,
-                      reason:
-                        mode === 'initial'
-                          ? 'Stock inicial'
-                          : 'Reposición de unidades',
-                      lines: [
-                        {
-                          skuId: row.sku.id,
-                          quantity: value(f, 'quantity'),
-                          expectedVersion: row.stock.version,
-                        },
-                      ],
-                    })
-                  : run('/admin/inventory/adjustments', {
-                      skuId: row.sku.id,
-                      expectedVersion: row.stock.version,
-                      mode,
-                      quantity: value(f, 'quantity'),
-                      reason:
-                        mode === 'count'
-                          ? 'Conteo físico'
-                          : 'Ajuste de diferencia',
-                    });
-              })
-            }
-          >
-            <label>
-              Operación
-              <select name="mode">
-                <option value="count">Conteo físico</option>
-                <option value="delta">Ajuste de diferencia (+ / −)</option>
-                <option value="initial">Stock inicial</option>
-                {row.sku.saleUnit === 'unit' && (
-                  <option value="receipt">Reposición de unidades</option>
-                )}
-              </select>
-            </label>
-            <Field
-              name="quantity"
-              label={
-                'Cantidad en ' +
-                (row.sku.saleUnit === 'kg' ? 'gramos' : 'unidades')
-              }
-              type="number"
-            />
-            <button>Registrar movimiento</button>
-          </Form>
-          <details>
-            <summary>Movimientos recientes</summary>
-            <Form
-              onSubmit={(f) =>
-                act(() =>
-                  run(
-                    '/admin/stock/' + row.sku.id + '/minimum',
-                    {
-                      minimum: value(f, 'minimum'),
-                      expectedVersion: row.stock.version,
-                    },
-                    'PATCH',
-                  ),
-                )
-              }
-            >
-              <Field
-                name="minimum"
-                label={
-                  'Avisar cuando queden esta cantidad de ' +
-                  (row.sku.saleUnit === 'kg' ? 'gramos' : 'unidades')
-                }
-                type="number"
-                defaultValue={row.stock.minimum}
-              />
-              <button>Guardar aviso</button>
-            </Form>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Fecha</th>
-                    <th>Operación</th>
-                    <th>Diferencia</th>
-                    <th>Saldo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    history as Array<{
-                      movement: {
-                        id: string;
-                        delta: string;
-                        balanceAfter: string;
-                        createdAt: string;
-                      };
-                      operation: { kind: string; reason: string };
-                    }>
-                  ).map((h) => (
-                    <tr key={h.movement.id}>
-                      <td>
-                        {new Date(h.movement.createdAt).toLocaleString('es-UY')}
-                      </td>
-                      <td>{operationLabel(h.operation.kind)}</td>
-                      <td>{h.movement.delta}</td>
-                      <td>{h.movement.balanceAfter}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </section>
-      )}
-      <section className="panel">
-        <h2>Abrir bolsas para venta suelta</h2>
-        <p>
-          Registrá la apertura física: descuenta bolsas y suma gramos al
-          alimento vinculado.
-        </p>
-        {loadState === 'loading' ? (
-          <p role="status">Cargando bolsas disponibles…</p>
-        ) : loadState === 'error' ? (
-          <div role="alert">
-            <p>No se pudieron cargar las bolsas disponibles.</p>
-            <button
-              type="button"
-              onClick={() => load().catch((e) => report(e.message))}
-            >
-              Reintentar
-            </button>
-          </div>
-        ) : activeBulk.length === 0 ? (
-          <div>
-            <p>No hay productos habilitados para vender por kilo suelto.</p>
-            <p>
-              En Catálogo, editá el producto, activá «También se vende por kilo
-              suelto», completá el precio por kilo y el peso de la bolsa, y
-              guardá los cambios. Después aparecerá aquí.
-            </p>
-            <button type="button" onClick={openCatalog}>
-              Ir al catálogo
-            </button>
-          </div>
-        ) : (
-          <Form
-            onSubmit={(f) =>
-              act(() => {
-                const config = bulk.find((b) => b.id === value(f, 'config'));
-                if (!config)
-                  throw new Error(
-                    'Seleccioná una relación de fraccionamiento.',
-                  );
-                return run('/admin/bag-openings', {
-                  configId: config.id,
-                  expectedConfigVersion: config.version,
-                  bagCount: Number(value(f, 'count')),
-                });
-              })
-            }
-          >
-            <label>
-              Bolsa y alimento
-              <select name="config" required>
-                <option value="">Seleccionar</option>
-                {activeBulk.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {rows.find((r) => r.sku.id === b.sourceSkuId)?.product} —{' '}
-                    {rows.find((r) => r.sku.id === b.sourceSkuId)?.sku.label} (
-                    {b.gramsPerBag} g)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Field
-              name="count"
-              label="Cantidad de bolsas"
-              type="number"
-              defaultValue="1"
-            />
-            <button>Registrar apertura</button>
-          </Form>
-        )}
-      </section>
-    </>
-  );
-}
-
 function PurchasesAdmin({
+  initialStatus,
   run,
   report,
 }: {
+  initialStatus: string;
   run: Run;
   report: (s: string) => void;
 }) {
   const [orders, setOrders] = useState<Purchase[]>([]),
     [selected, setSelected] = useState<Purchase | null>(null),
-    [status, setStatus] = useState('pending'),
+    [status, setStatus] = useState(initialStatus),
     [products, setProducts] = useState<Product[]>([]),
     [newSale, setNewSale] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -1774,22 +1546,6 @@ function PurchasesAdmin({
 }
 
 type Desired = { skuId: string; quantity: number; unitPriceMinor: string };
-const operationLabel = (kind: string) =>
-  ({
-    initial: 'Stock inicial',
-    receipt: 'Reposición',
-    adjustment: 'Ajuste',
-    sale: 'Venta',
-    bag_opening: 'Apertura de bolsas',
-    return: 'Devolución',
-    correction: 'Corrección',
-    created: 'Compra creada',
-    complete: 'Compra realizada',
-    cancel: 'Compra cancelada',
-    edited: 'Pendiente editada',
-    record_correction: 'Corrección de registro',
-    note: 'Nota',
-  })[kind] ?? kind;
 function OrderLines({
   products,
   initial = [],

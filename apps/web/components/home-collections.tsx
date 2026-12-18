@@ -1,6 +1,8 @@
+import { cache, Suspense } from 'react';
 import { CatalogLink } from './catalog-link';
 import Link from 'next/link';
-import { media, money } from '../lib/api';
+import { ProductPrices } from './product-prices';
+import { media } from '../lib/api';
 import { getFilters, getHomeProducts } from '../lib/public-data';
 
 function CategoryIcon({ name }: { name: string }) {
@@ -44,148 +46,151 @@ function CategoryIcon({ name }: { name: string }) {
     </svg>
   );
 }
-export async function HomeCollections() {
-  const [productResult, filterResult] = await Promise.allSettled([
-    getHomeProducts(),
-    getFilters(),
-  ]);
-  const products =
-    productResult.status === 'fulfilled' ? productResult.value.items : [];
-  const filters =
-    filterResult.status === 'fulfilled'
-      ? filterResult.value
-      : { categories: [], brands: [] };
-  const error = productResult.status === 'rejected';
+const filtersForPage = cache(() =>
+  getFilters().catch(() => ({ categories: [], brands: [] })),
+);
+export function HomeCollections() {
   return (
     <>
-      <section
-        className="home-section pet-selection"
-        aria-labelledby="pet-title"
-      >
-        <h2 id="pet-title">Todo para tu mejor compañía</h2>
-        <div className="pet-links">
-          <CatalogLink selection={{ species: 'dog' }}>
-            <span className="pet-symbol" aria-hidden="true">
-              🐕
-            </span>
-            <div>
-              <h3>Perros</h3>
-              <p>Alimentos, paseos y mucho juego</p>
-              <span>Ver productos</span>
-            </div>
-          </CatalogLink>
-          <CatalogLink selection={{ species: 'cat' }}>
-            <span className="pet-symbol" aria-hidden="true">
-              🐈
-            </span>
-            <div>
-              <h3>Gatos</h3>
-              <p>Sus favoritos, a su manera</p>
-              <span>Ver productos</span>
-            </div>
-          </CatalogLink>
-        </div>
-      </section>
-      <section
-        className="home-section"
-        id="categorias"
-        aria-labelledby="categories-title"
-      >
-        <div className="section-heading">
-          <h2 id="categories-title">Comprá por categoría</h2>
-          <CatalogLink>Ver todo</CatalogLink>
-        </div>
-        <div className="home-category-links">
-          {filters.categories.map((c) => (
-            <CatalogLink key={c.id} selection={{ category: c.id }}>
-              <span className="category-mark" aria-hidden="true">
-                <CategoryIcon name={c.name} />
-              </span>
-              {c.name}
-            </CatalogLink>
-          ))}
-        </div>
-        {!filters.categories.length && (
-          <p>
-            Explorá los productos disponibles en nuestro{' '}
-            <CatalogLink>catálogo</CatalogLink>.
+      <Suspense
+        fallback={
+          <p className="home-loading" role="status">
+            Cargando categorías…
           </p>
-        )}
-      </section>
-      <section
-        className="home-section home-products"
-        aria-labelledby="products-title"
+        }
       >
-        <div className="section-heading">
-          <h2 id="products-title">Encontrá su próximo favorito</h2>
-          <CatalogLink>Ver catálogo</CatalogLink>
-        </div>
-        {error ? (
-          <p>
-            No pudimos cargar los productos.{' '}
-            <CatalogLink>Ir al catálogo</CatalogLink>
-          </p>
-        ) : products.length === 0 ? (
-          <p>
-            Estamos preparando nuestro catálogo. Pronto vas a encontrar nuestros
-            productos acá.
-          </p>
-        ) : (
-          <div className="home-product-grid">
-            {products.map((p) => {
-              const sku = p.skus.find((s) => s.saleUnit === 'unit');
-              const photo = p.images[0];
-              return (
-                <Link
-                  className="home-product"
-                  key={p.id}
-                  href={'/productos/' + p.slug}
-                >
-                  {photo?.variants[0] && (
-                    <img
-                      src={media(photo.variants[0].key, photo.variants[0].url)}
-                      alt={photo.alt}
-                      loading="lazy"
-                      width="240"
-                      height="220"
-                    />
-                  )}
-                  <h3>{p.name}</h3>
-                  <p className="product-price">
-                    {sku ? money(sku.priceMinor) : 'No disponible'}
-                  </p>
-                  <small>Por bolsa / unidad</small>
-                  <span className="product-open">
-                    {p.skus.some((s) => s.maxSelectable > 0)
-                      ? 'Ver producto'
-                      : 'Agotado'}
-                  </span>
-                </Link>
-              );
-            })}
+        <Categories />
+      </Suspense>
+      <Suspense
+        fallback={
+          <div
+            className="home-section home-product-grid"
+            role="status"
+            aria-label="Cargando productos"
+          >
+            {[1, 2, 3, 4].map((i) => (
+              <div className="product-skeleton" key={i} />
+            ))}
           </div>
-        )}
-      </section>
-      <section
-        className="home-section"
-        id="marcas"
-        aria-labelledby="brands-title"
+        }
       >
-        <div className="section-heading">
-          <h2 id="brands-title">Marcas para cuidarlos</h2>
-          <CatalogLink>Explorar catálogo</CatalogLink>
-        </div>
-        <div className="home-brands">
-          {filters.brands.map((b) => (
-            <CatalogLink key={b.id} selection={{ brand: b.id }}>
-              {b.name}
-            </CatalogLink>
-          ))}
-        </div>
-        {!filters.brands.length && (
-          <p>Consultá las marcas disponibles en el catálogo.</p>
-        )}
-      </section>
+        <Products />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Brands />
+      </Suspense>
     </>
+  );
+}
+async function Categories() {
+  const filters = await filtersForPage();
+  return (
+    <section
+      className="home-section"
+      id="categorias"
+      aria-labelledby="categories-title"
+    >
+      <div className="section-heading">
+        <h2 id="categories-title">Comprá por categoría</h2>
+        <CatalogLink>Ver todo</CatalogLink>
+      </div>
+      <div className="home-category-links">
+        {filters.categories.map((c) => (
+          <CatalogLink key={c.id} selection={{ category: c.id }}>
+            <span className="category-mark" aria-hidden="true">
+              <CategoryIcon name={c.name} />
+            </span>
+            {c.name}
+          </CatalogLink>
+        ))}
+      </div>
+      {!filters.categories.length && (
+        <p>
+          Explorá los productos disponibles en nuestro{' '}
+          <CatalogLink>catálogo</CatalogLink>.
+        </p>
+      )}
+    </section>
+  );
+}
+async function Products() {
+  const result = await getHomeProducts().catch(() => null);
+  const products = result?.items ?? [];
+  return (
+    <section
+      className="home-section home-products"
+      aria-labelledby="products-title"
+    >
+      <div className="section-heading">
+        <h2 id="products-title">Encontrá su próximo favorito</h2>
+        <CatalogLink>Ver catálogo</CatalogLink>
+      </div>
+      {!result ? (
+        <p>
+          No pudimos cargar los productos.{' '}
+          <CatalogLink>Ir al catálogo</CatalogLink>
+        </p>
+      ) : products.length === 0 ? (
+        <p>
+          Estamos preparando nuestro catálogo. Pronto vas a encontrar nuestros
+          productos acá.
+        </p>
+      ) : (
+        <div className="home-product-grid">
+          {products.map((p) => {
+            const photo = p.images[0];
+            const variants = photo?.variants.toSorted(
+              (a, b) => a.width - b.width,
+            );
+            return (
+              <Link
+                className="home-product"
+                key={p.id}
+                href={'/productos/' + p.slug}
+              >
+                {photo && variants?.[0] && (
+                  <img
+                    src={media(variants[0].key, variants[0].url)}
+                    srcSet={variants
+                      .map((v) => media(v.key, v.url) + ' ' + v.width + 'w')
+                      .join(', ')}
+                    sizes="(max-width: 900px) calc(50vw - 52px), (max-width: 1200px) calc(25vw - 54px), 246px"
+                    alt={photo.alt}
+                    loading="lazy"
+                    width="240"
+                    height="220"
+                  />
+                )}
+                <h3>{p.name}</h3>
+                <ProductPrices skus={p.skus} />
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+async function Brands() {
+  const filters = await filtersForPage();
+  if (!filters.brands.length) return null;
+  return (
+    <section
+      className="home-section"
+      id="marcas"
+      aria-labelledby="brands-title"
+    >
+      <div className="section-heading">
+        <h2 id="brands-title">Marcas para cuidarlos</h2>
+        <CatalogLink>Explorar catálogo</CatalogLink>
+      </div>
+      <div className="home-brands">
+        {filters.brands.map((b) => (
+          <CatalogLink key={b.id} selection={{ brand: b.id }}>
+            {b.name}
+          </CatalogLink>
+        ))}
+      </div>
+    </section>
   );
 }

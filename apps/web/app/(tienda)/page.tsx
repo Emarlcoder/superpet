@@ -1,3 +1,5 @@
+import { PetLinks } from '../../components/pet-links';
+import { StoreMap } from '../../components/store-map';
 import { HowToBuy } from '../../components/how-to-buy';
 import { HomePromotions } from '../../components/home-promotions';
 import { Suspense } from 'react';
@@ -19,6 +21,7 @@ export default function Home() {
           <HomePromotions />
         </Suspense>
       </div>
+      <PetLinks />
       <div className="shopping-benefits">
         <div>
           <strong>Retirá en el local</strong>
@@ -29,19 +32,11 @@ export default function Home() {
           <span>Consultá cobertura y costo</span>
         </div>
         <div>
-          <strong>Comprá a tu manera</strong>
-          <span>Bolsas cerradas y alimento por kilo</span>
+          <strong>Alimento por kilo</strong>
+          <span>De 1 a 5 kg por alimento</span>
         </div>
       </div>
-      <Suspense
-        fallback={
-          <div className="home-section" role="status">
-            Cargando catálogo…
-          </div>
-        }
-      >
-        <HomeCollections />
-      </Suspense>
+      <HomeCollections />
       <HowToBuy />
       <section className="store-location" aria-labelledby="location-title">
         <div>
@@ -61,12 +56,7 @@ export default function Home() {
             Abrir en Google Maps
           </a>
         </div>
-        <iframe
-          title="Ubicación de SuperPet en El Pinar Sur"
-          src="https://www.google.com/maps?q=-34.8021439,-55.914434&z=17&output=embed"
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-        />
+        <StoreMap />
       </section>
     </>
   );

@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { CatalogSelection } from '../lib/catalog-path';
-import { selectCatalog } from '../lib/catalog-session';
+import { catalogHref } from '../lib/catalog-path';
+import { forgetCatalog } from '../lib/catalog-session';
 export function CatalogLink({
   selection = {},
   children,
@@ -14,9 +15,9 @@ export function CatalogLink({
 }) {
   return (
     <Link
-      href="/productos"
+      href={catalogHref(selection)}
       onNavigate={() => {
-        selectCatalog(selection);
+        forgetCatalog();
         onSelect?.();
       }}
     >
