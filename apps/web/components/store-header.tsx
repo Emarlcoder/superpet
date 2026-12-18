@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { HomeSectionButton } from './home-section-button';
+import { StoreAnnouncement } from './store-hours';
 import { StoreSearch } from './store-search';
 import type { CatalogSelection } from '../lib/catalog-path';
 
@@ -44,9 +45,7 @@ export function StoreHeader() {
   }, []);
   return (
     <header className="store-header">
-      <div className="store-announcement">
-        Retiro en el local · Envíos a coordinar · Ciudad de la Costa
-      </div>
+      <StoreAnnouncement />
       <div className="header">
         <Link href="/" aria-label="SuperPet, inicio" className="brand">
           <Image

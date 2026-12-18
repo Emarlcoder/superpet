@@ -1,4 +1,4 @@
-import { FooterHours } from '../../components/store-hours';
+import { FooterHours, StoreProvider } from '../../components/store-hours';
 import { SkipToContent } from '../../components/skip-to-content';
 import { HomeSectionButton } from '../../components/home-section-button';
 import { CatalogLink } from '../../components/catalog-link';
@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { StoreHeader } from '../../components/store-header';
 export default function StoreLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    <StoreProvider>
       <SkipToContent />
       <StoreHeader />
       <main id="contenido" tabIndex={-1}>
@@ -34,6 +34,6 @@ export default function StoreLayout({ children }: { children: ReactNode }) {
           <p>Entrega y pago a coordinar por WhatsApp.</p>
         </div>
       </footer>
-    </>
+    </StoreProvider>
   );
 }

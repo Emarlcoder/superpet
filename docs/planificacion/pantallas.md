@@ -117,3 +117,7 @@ Pendientes funcionales: correcciones/devoluciones de realizadas, precio acordado
 En Administración → Configuración, activar cada día abierto y elegir desde y hasta. Se puede agregar otro turno y copiar el lunes de martes a viernes. Al publicar una semana, los días sin marcar quedan cerrados. Para volver a dejar el horario sin publicar, usar «Quitar horario semanal». En Feriados y cierres, navegar por mes y seleccionar las fechas sin atención. Para cancelar un cierre, pulsar de nuevo la fecha o usar «Quitar». Confirmar con «Guardar configuración».
 
 El pie de tienda y la opción de retiro muestran el horario de hoy, la semana desplegable y los cierres desde hoy. La fecha corresponde a Uruguay. Los feriados se eligen manualmente.
+
+### Estado del local en la tienda
+
+La franja superior indica si el local está abierto y a qué hora termina el turno actual. Cuando está cerrado muestra la próxima apertura, contando el segundo turno del día y omitiendo cierres y días sin atención. Usa la hora de Uruguay y se actualiza al cambiar el minuto. La tienda consulta la configuración al entrar, cada cinco minutos con la pestaña visible y al regresar a ella. Sin semana configurada se mantiene el aviso de retiro y envíos, salvo un cierre explícito para hoy.

@@ -1,5 +1,13 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { localDay, openingStatus } from '../lib/opening-hours';
+export { localDay } from '../lib/opening-hours';
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { api, type Store } from '../lib/api';
 
 export const weekdays = [
@@ -11,11 +19,6 @@ export const weekdays = [
   'Sábado',
   'Domingo',
 ];
-export function localDay() {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Montevideo',
-  }).format(new Date());
-}
 export function dateLabel(date: string) {
   return new Date(date + 'T12:00:00Z').toLocaleDateString('es-UY', {
     day: 'numeric',
@@ -64,12 +67,73 @@ export function StoreHours({ store }: { store: Store }) {
     </details>
   );
 }
-export function FooterHours() {
+
+const StoreContext = createContext<Store | undefined>(undefined);
+export function StoreProvider({ children }: { children: ReactNode }) {
   const [store, setStore] = useState<Store>();
   useEffect(() => {
-    api<Store>('/store')
-      .then(setStore)
-      .catch(() => {});
+    let active = true;
+    let loading = false;
+    async function refresh() {
+      if (document.hidden || loading) return;
+      loading = true;
+      try {
+        const data = await api<Store>('/store');
+        if (active) setStore(data);
+      } catch {
+        if (active) setStore(undefined);
+      } finally {
+        loading = false;
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 300000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
+  return (
+    <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+  );
+}
+export function FooterHours() {
+  const store = useContext(StoreContext);
   return store ? <StoreHours store={store} /> : null;
+}
+export function StoreAnnouncement() {
+  const store = useContext(StoreContext);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function tick() {
+      clearTimeout(timer);
+      const current = new Date();
+      setNow(current);
+      timer = setTimeout(tick, 60000 - (current.getTime() % 60000));
+    }
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  const info = store && openingStatus(store, now);
+  return (
+    <div className="store-announcement" role="status">
+      {info ? (
+        <>
+          <strong className={info.open ? 'is-open' : 'is-closed'}>
+            {info.status}
+          </strong>{' '}
+          · {info.detail}
+        </>
+      ) : (
+        'Retiro en el local · Envíos a coordinar · Ciudad de la Costa'
+      )}
+    </div>
+  );
 }

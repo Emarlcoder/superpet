@@ -1095,6 +1095,25 @@ summary {
   font-size: 0.8rem;
   padding: 0.55rem 1rem;
 }
+.store-announcement strong {
+  white-space: nowrap;
+}
+.store-announcement .is-open {
+  color: #91efd0;
+}
+.store-announcement .is-closed {
+  color: #ffcf9e;
+}
+.store-announcement strong::before {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0.08em;
+  margin-right: 0.5em;
+}
 .store-header .header {
   background: inherit;
   color: inherit;
