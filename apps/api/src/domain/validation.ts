@@ -82,6 +82,29 @@ export const storeInput = z.strictObject({
   ]),
   address: z.string().max(500),
   hours: z.string().max(1000),
+  weeklyHours: z
+    .array(
+      z
+        .array(
+          z
+            .strictObject({
+              open: z.iso.time({ precision: -1 }),
+              close: z.iso.time({ precision: -1 }),
+            })
+            .refine((slot) => slot.open < slot.close),
+        )
+        .max(2)
+        .refine(
+          (slots) => slots.length < 2 || slots[0]!.close < slots[1]!.open,
+        ),
+    )
+    .length(7)
+    .optional(),
+  closedDates: z
+    .array(z.iso.date())
+    .max(730)
+    .refine((dates) => new Set(dates).size === dates.length)
+    .optional(),
   deliveryAreaText: text(1000),
   deliveryConditions: z.string().max(2000),
   expectedVersion: version,

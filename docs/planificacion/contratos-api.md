@@ -62,7 +62,7 @@ Cookies Secure/HttpOnly y expiración según autenticacion.md. Política de long
 | POST /admin/products/:id/skus; PATCH /admin/skus/:id | label, code, unidad/peso/precio; expectedVersion | SKU; stock se modifica solo por inventario. |
 | GET/POST /admin/categories y /admin/brands; PATCH /admin/categories/:id y /admin/brands/:id | name/slug/active, expectedVersion en edición | Catálogo de referencia; no borrar vínculos históricos. |
 | POST /admin/products/:id/images; PATCH/DELETE /admin/products/:id/images/:imageId | Archivo validado o metadatos/orden | Imagen vinculada; tamaños/tipos y transporte definitivo dependen del proveedor. |
-| GET/PATCH /admin/store | Datos públicos del local; expectedVersion | Configuración; no acepta secretos del proveedor. |
+| GET/PATCH /admin/store | Datos públicos del local y expectedVersion | Configuración, incluidos weeklyHours y closedDates. No acepta secretos del proveedor. |
 
 CRUD no acepta asignación arbitraria de campos. Cambiar precio no reescribe compras históricas. Una pendiente editada obtiene nuevo snapshot de líneas, mostrando los cambios al administrador antes de guardar.
 
@@ -102,3 +102,11 @@ Recepciones/ajustes usan unidades internas explícitas y enteras; para suelto gr
 ## Cierre del contrato
 
 Retención/replay de intentos, límites de entradas y archivo de catálogo definidos en validacion-reintentos.md. Antes de codificar sus módulos, completar contratos de imágenes/correo, autenticación y compensaciones de ventas realizadas. Generar después OpenAPI/DTOs desde contratos revisados; packages/contracts contiene representaciones API, nunca entidades Drizzle con secretos.
+
+## Horarios del local y feriados
+
+GET /store y GET /admin/store devuelven la misma configuración pública. PATCH /admin/store reemplaza la configuración completa con control de versión. Los clientes deben conservar los campos de horario al editar otros datos.
+
+- weeklyHours es opcional y contiene siete listas, de lunes a domingo. Una lista vacía indica cierre ese día. Cada lista admite hasta dos turnos ordenados, separados y dentro del mismo día, con open y close en formato HH:mm de Uruguay. Sin weeklyHours se conserva el campo de texto hours anterior.
+- closedDates admite hasta 730 fechas únicas AAAA-MM-DD. Cada fecha cierra el día completo en America/Montevideo y prevalece sobre la semana. No se repite anualmente.
+- Los horarios son informativos. Los pedidos y la coordinación por WhatsApp siguen disponibles fuera de horario.
