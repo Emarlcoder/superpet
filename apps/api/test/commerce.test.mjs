@@ -300,6 +300,34 @@ describe.skipIf(!connectionString)(
           )
         ).body,
       ).toEqual({ items: [], nextCursor: null });
+      await connection.db
+        .update(s.products)
+        .set({ name: 'Alimento húmedo' })
+        .where(eq(s.products.id, products[1].id));
+      expect(
+        (await request(path + '&q=HUMEDO')).body.items.map((p) => p.id),
+      ).toEqual([products[1].id]);
+      expect((await request(path + '&q=%C3%A1lpha')).body.items).toHaveLength(
+        1,
+      );
+      await connection.db
+        .update(s.stocks)
+        .set({ quantity: 999n })
+        .where(eq(s.stocks.skuId, variants[3].id));
+      await connection.db
+        .update(s.stocks)
+        .set({ quantity: 1n })
+        .where(eq(s.stocks.skuId, variants[2].id));
+      expect(
+        (await request(path + '&loose=1&limit=1&withTotal=1')).body.total,
+      ).toBe(2);
+      expect((await request(path + '&available=1')).body.items).toHaveLength(2);
+      expect(
+        (await request(path + '&loose=1&available=1')).body.items.map(
+          (p) => p.id,
+        ),
+      ).toEqual([products[2].id]);
+      expect((await request(path + '&available=false')).status).toBe(422);
       // Keep later invariant tests isolated from this catalog fixture.
       await connection.db
         .update(s.products)
@@ -307,7 +335,12 @@ describe.skipIf(!connectionString)(
         .where(sql`${s.products.categoryId} = ${category.id}`);
     });
     it('protects admin routes, rejects foreign origins and rotates the pre-session', async () => {
-      expect((await request('/admin/products')).status).toBe(401);
+      for (const path of [
+        '/admin/dashboard',
+        '/admin/stock',
+        '/admin/products',
+      ])
+        expect((await request(path)).status).toBe(401);
       expect(
         (
           await request('/auth/csrf', undefined, {
@@ -337,6 +370,11 @@ describe.skipIf(!connectionString)(
       csrf = login.body.csrfToken;
       expect((await request('/auth/me')).body.operationEpoch).toBe(epoch);
       expect((await request('/admin/products')).status).toBe(200);
+      expect((await request('/admin/dashboard')).body).toEqual({
+        pending: 0,
+        completed: 0,
+        oldestPending: null,
+      });
       expect(
         (await request('/admin/products', {}, { 'X-CSRF-Token': csrf }, 'POST'))
           .status,
@@ -609,6 +647,7 @@ describe.skipIf(!connectionString)(
         .update(s.stocks)
         .set({ quantity: 2n })
         .where(eq(s.stocks.skuId, unit.id));
+      const openingHeaders = headers();
       const opening = await request(
         '/admin/bag-openings',
         {
@@ -616,9 +655,24 @@ describe.skipIf(!connectionString)(
           expectedConfigVersion: config.version,
           bagCount: 1,
         },
-        headers(),
+        openingHeaders,
       );
       expect(opening.status).toBe(200);
+      const replay = await request(
+        '/admin/bag-openings',
+        {
+          configId: config.id,
+          expectedConfigVersion: config.version,
+          bagCount: 1,
+        },
+        openingHeaders,
+      );
+      expect(replay.body).toEqual(opening.body);
+      const movements = (
+        await request('/admin/stock/' + loose.id + '/movements')
+      ).body;
+      expect(movements).toHaveLength(1);
+      expect(movements[0].movement.balanceAfter).toBe('3000');
       expect(await stock(unit.id)).toBe(1n);
       expect(await stock(loose.id)).toBe(3000n);
       const path = '/admin/products/' + created.body.id;
@@ -1034,6 +1088,16 @@ describe.skipIf(!connectionString)(
         ),
       );
       expect(statuses.sort()).toEqual(['completed', 'pending']);
+      const summary = await request('/admin/dashboard');
+      expect(summary.status).toBe(200);
+      const all = await connection.db
+        .select({ status: s.purchases.status })
+        .from(s.purchases);
+      expect(summary.body).toEqual({
+        pending: all.filter((p) => p.status === 'pending').length,
+        completed: all.filter((p) => p.status === 'completed').length,
+        oldestPending: expect.any(String),
+      });
       expect(
         await connection.db
           .select()

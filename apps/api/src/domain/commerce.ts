@@ -98,6 +98,9 @@ export class Commerce {
   }
   async catalogPage(query: {
     q?: string | undefined;
+    available?: '1' | undefined;
+    loose?: '1' | undefined;
+    withTotal?: '1' | undefined;
     species?: 'dog' | 'cat' | undefined;
     category?: string | undefined;
     brand?: string | undefined;
@@ -115,14 +118,31 @@ export class Commerce {
       where ${s.skus.productId} = ${s.products.id}
       and ${s.skus.active} = true and ${s.skus.saleUnit} = 'unit'
       order by ${s.skus.id} limit 1)`;
+    // Both filters must match the same SKU. Loose inventory is stored in grams.
+    const presentation =
+      query.loose || query.available
+        ? sql`exists (
+      select 1 from ${s.skus} inner join ${s.stocks} on ${s.stocks.skuId} = ${s.skus.id}
+      where ${s.skus.productId} = ${s.products.id} and ${s.skus.active}
+      ${query.loose ? sql`and ${s.skus.saleUnit} = 'kg'` : sql``}
+      ${query.available ? sql`and ${s.stocks.quantity} >= case when ${s.skus.saleUnit} = 'kg' then 1000 else 1 end` : sql``}
+    )`
+        : undefined;
     const rows = await this.db
-      .select()
+      .select({
+        product: s.products,
+        matches:
+          query.withTotal && !offset
+            ? sql<number>`count(*) over()`.mapWith(Number)
+            : sql`null`,
+      })
       .from(s.products)
       .where(
         and(
           eq(s.products.status, 'published'),
+          presentation,
           query.q
-            ? sql`strpos(lower(${s.products.name}), lower(${query.q})) > 0`
+            ? sql`strpos(translate(lower(${s.products.name}), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuaeiouu'), translate(lower(${query.q.normalize('NFC')}), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuaeiouu')) > 0`
             : undefined,
           query.species
             ? sql`${s.products.species} @> ${JSON.stringify([query.species])}::jsonb`
@@ -143,7 +163,11 @@ export class Commerce {
       .limit(query.limit + 1)
       .offset(offset);
     return {
-      items: await this.catalogRows(rows.slice(0, query.limit), false),
+      items: await this.catalogRows(
+        rows.slice(0, query.limit).map((row) => row.product),
+        false,
+      ),
+      ...(query.withTotal && !offset ? { total: rows[0]?.matches ?? 0 } : {}),
       nextCursor:
         rows.length > query.limit
           ? Buffer.from(String(offset + query.limit)).toString('base64url')

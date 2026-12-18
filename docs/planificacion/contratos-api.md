@@ -24,7 +24,7 @@ expectedVersion obligatorio para editar/transicionar recursos mutables. Idempote
 | --- | --- | --- |
 | GET /store | — | nombre, WhatsApp público, dirección/horarios publicados, zona/condiciones; sin secretos o email privado. |
 | GET /catalog/filters | — | especies, categorías y marcas publicadas. |
-| GET /products | q?, species?, category?, brand?, sort?, cursor?, limit? | Productos publicados, imagen, precio desde con unidad inequívoca, moneda, disponibilidad. |
+| GET /products | q?, species?, category?, brand?, sort?, cursor?, limit?, loose?, available?, withTotal? | Productos publicados con imágenes y presentaciones activas, precios y disponibilidad. `loose=1` exige presentación por kg. `available=1` exige al menos una unidad vendible. Juntos exigen 1000 g o más en la misma presentación activa. `withTotal=1` agrega `total` en la primera página. Omitir los indicadores desactivados. |
 | GET /products/:slug | slug | Producto, imágenes, SKU activos, precios/unidades y máximo seleccionable; sin historial o stock interno detallado. |
 | POST /cart/quote | items[{skuId, quantity}], deliveryMode | quoteId, expiresAt, líneas recalculadas, subtotalMinor, shippingMinor=null si envío, currency y advertencias. No crea compra ni reserva. |
 
@@ -89,7 +89,9 @@ Todas las acciones se validan sobre estado y versión actual. No editar una real
 
 | Ruta | Entrada | Efecto |
 | --- | --- | --- |
-| GET /admin/stock; GET /admin/stock/:skuId/movements | lowStock?, cursor?, limit? | Saldos/unidades y trazabilidad. |
+| GET /admin/dashboard | — | Con sesión administrativa, devuelve pending, completed y oldestPending (fecha de la pendiente más antigua o null), sin contactos. |
+| GET /admin/stock | — | Producto, productStatus, SKU y saldo con mínimo y versión. Filtrado en el panel. |
+| GET /admin/stock/:skuId/movements | — | Hasta 100 movimientos recientes de la presentación, con operación y motivo. |
 | POST /admin/inventory/receipts | lines[{skuId, quantity, expectedVersion}], reason, kind initial/receipt | Ingreso trazable; inicial abierto separado; no abrir bolsas implícitamente. |
 | POST /admin/inventory/adjustments | skuId, expectedVersion, mode delta/count, quantity, reason | Delta firmado o conteo físico; calcular efecto en servidor; prohibir negativo final. |
 | GET/POST /admin/bulk-configs; PATCH /admin/bulk-configs/:id | sourceSkuId, targetSkuId, gramsPerBag, active; expectedVersion | Relación válida entre bolsa y suelto del mismo alimento. |

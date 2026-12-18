@@ -67,7 +67,10 @@ export class CommerceController {
   @Get('products') async products(@Query() query: Record<string, string>) {
     const q = z
       .strictObject({
-        q: z.string().max(100).optional(),
+        q: z.string().trim().max(100).optional(),
+        available: z.literal('1').optional(),
+        loose: z.literal('1').optional(),
+        withTotal: z.literal('1').optional(),
         species: z.enum(['dog', 'cat']).optional(),
         category: v.id.optional(),
         brand: v.id.optional(),
@@ -773,11 +776,35 @@ export class CommerceController {
       true,
     );
   }
+  @Get('admin/dashboard') async dashboard(@Req() req: Request) {
+    await this.auth.session(req);
+    const [counts] = await this.c.db
+      .select({
+        pending:
+          sql<number>`count(*) filter (where ${s.purchases.status}='pending')`.mapWith(
+            Number,
+          ),
+        completed:
+          sql<number>`count(*) filter (where ${s.purchases.status}='completed')`.mapWith(
+            Number,
+          ),
+        oldestPending: sql<
+          string | null
+        >`min(${s.purchases.createdAt}) filter (where ${s.purchases.status}='pending')`,
+      })
+      .from(s.purchases);
+    return counts;
+  }
   @Get('admin/stock') async stock(@Req() req: Request) {
     await this.auth.session(req);
     return json(
       await this.c.db
-        .select({ sku: s.skus, stock: s.stocks, product: s.products.name })
+        .select({
+          sku: s.skus,
+          stock: s.stocks,
+          product: s.products.name,
+          productStatus: s.products.status,
+        })
         .from(s.stocks)
         .innerJoin(s.skus, eq(s.skus.id, s.stocks.skuId))
         .innerJoin(s.products, eq(s.products.id, s.skus.productId)),
@@ -873,7 +900,7 @@ export class CommerceController {
         .from(s.movements)
         .innerJoin(s.operations, eq(s.operations.id, s.movements.operationId))
         .where(eq(s.movements.skuId, id))
-        .orderBy(desc(s.movements.createdAt))
+        .orderBy(desc(s.movements.createdAt), desc(s.movements.id))
         .limit(100),
     );
   }
