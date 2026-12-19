@@ -237,6 +237,16 @@ test('remove, undo and edit invalidate a reviewed quote', async ({ page }) => {
 test('shipping, contact validation, revised prices and one WhatsApp handoff', async ({
   page,
 }) => {
+  await page.route('**/api/v1/store', (route) =>
+    route.fulfill({
+      json: {
+        operationEpoch: 'epoch',
+        deliveryAreaText: 'Ciudad de la Costa, Canelones, Uruguay',
+        deliveryConditions:
+          'Costo y disponibilidad de envío a coordinar por WhatsApp.',
+      },
+    }),
+  );
   await prepareCart(page);
   const purchases: unknown[] = [];
   await page.route('**/api/v1/cart/quote', (r) =>
@@ -254,10 +264,16 @@ test('shipping, contact validation, revised prices and one WhatsApp handoff', as
     purchases.push(r.request().postDataJSON());
     return r.fulfill({ json: { reference: 'SP-DELIVERY' } });
   });
-  await page
-    .getByRole('combobox', { name: 'Entrega' })
-    .selectOption('shipping');
-  await expect(page.getByText(/El subtotal no incluye el envío/)).toBeVisible();
+  const delivery = page.getByRole('combobox', { name: 'Entrega' });
+  const benefit = page.getByText('Envíos gratis en Ciudad de la Costa');
+  await expect(benefit).toBeHidden();
+  await delivery.selectOption({ label: 'Envío a domicilio' });
+  await expect(benefit).toBeVisible();
+  await expect(page.getByText(/Costo y disponibilidad de envío/)).toBeHidden();
+  await expect(page.getByText(/Para otras zonas/)).toBeVisible();
+  await delivery.selectOption('pickup');
+  await expect(benefit).toBeHidden();
+  await delivery.selectOption('shipping');
   await page.getByText('Revisar pedido').click();
   const button = page.getByRole('button', { name: 'Coordinar por WhatsApp' });
   await expect(button).toBeDisabled();
@@ -276,7 +292,8 @@ test('shipping, contact validation, revised prices and one WhatsApp handoff', as
   const text = url.searchParams.get('text')!;
   expect(text).toContain('soy María.');
   expect(text).toContain('SP-DELIVERY');
-  expect(text).toContain('costo y cobertura a coordinar');
+  expect(text).toContain('Envío gratis en Ciudad de la Costa');
+  expect(text).toContain('En otras zonas, costo y cobertura a coordinar');
   expect(text).toMatch(/2 kg.*165.*330/);
   expect(text).not.toContain('59800000000');
   expect(purchases).toEqual([

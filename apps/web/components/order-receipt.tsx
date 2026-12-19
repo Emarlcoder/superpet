@@ -48,7 +48,7 @@ function message(a: Attempt) {
     ),
     'Subtotal: ' + money(a.quote.subtotalMinor),
     a.body.deliveryMode === 'shipping'
-      ? 'Envío: costo y cobertura a coordinar.'
+      ? 'Envío gratis en Ciudad de la Costa. En otras zonas, costo y cobertura a coordinar.'
       : 'Retiro en local.',
     'Disponibilidad a confirmar.',
   ].join('\n');

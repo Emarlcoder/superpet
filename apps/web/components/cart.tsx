@@ -507,24 +507,28 @@ export function Cart() {
                         }}
                       >
                         <option value="pickup">Retiro en local</option>
-                        <option value="shipping">Envío a coordinar</option>
+                        <option value="shipping">Envío a domicilio</option>
                       </select>
                     </label>
                   </div>
                   <div className="delivery-summary">
                     {delivery === 'shipping' ? (
                       <>
-                        <strong>Envío a coordinar</strong>
+                        <strong>Envíos gratis en Ciudad de la Costa</strong>
                         <p>
-                          El subtotal no incluye el envío. Confirmá costo y
-                          cobertura por WhatsApp.
+                          Para otras zonas, consultá el costo y la cobertura por
+                          WhatsApp.
                         </p>
                         {store?.deliveryAreaText && (
-                          <p>{store.deliveryAreaText}</p>
+                          <p>
+                            Zona de reparto habitual: {store.deliveryAreaText}
+                          </p>
                         )}
-                        {store?.deliveryConditions && (
-                          <p>{store.deliveryConditions}</p>
-                        )}
+                        {store?.deliveryConditions &&
+                          store.deliveryConditions !==
+                            'Costo y disponibilidad de envío a coordinar por WhatsApp.' && (
+                            <p>{store.deliveryConditions}</p>
+                          )}
                       </>
                     ) : (
                       <>
