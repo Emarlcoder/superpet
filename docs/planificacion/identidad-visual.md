@@ -1,5 +1,7 @@
 # Referencia visual de SuperPet
 
+El fondo de la franja del logo y del buscador usa [Pantone 14-4812 Aqua Splash](https://www.pantone.com/na/en-us/color-finder/14-4812-tcx), solicitado por el usuario. Se tomó la variante TCX como referencia y [#85CED1](https://pmschart.com/pantone/aqua-splash-14-4812-tcx/) como aproximación para pantalla. Se conservan los colores del logo, el indicador de horarios y la navegación.
+
 Actualización 2026-09-08: usuario proporcionó el logo en assets/logo.png y pidió ajustar los rojos. Archivo inspeccionado: letras rojas, contorno amarillo y PET SHOP blanco sobre negro. Rojo dominante muestreado: #C7050E (RGB 199, 5, 14), referencia de implementación extraída del archivo, no manual de marca. Bocetos v2 aproximan visualmente ese tono mediante edición generativa. Esta evidencia reemplaza la descripción inicial del contorno como simplemente claro. El resto de notas siguientes conserva el contexto de la revisión de Instagram.
 
 Fuente indicada por el usuario: https://www.instagram.com/superpet.uy/
