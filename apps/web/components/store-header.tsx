@@ -9,6 +9,27 @@ import type { CatalogSelection } from '../lib/catalog-path';
 import { CatalogLink } from './catalog-link';
 import Image from 'next/image';
 import { loadCart } from '../lib/cart-storage';
+
+function PurchaseGuideIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="23"
+      height="23"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="8" y="2" width="8" height="4" rx="1.5" />
+      <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2" />
+      <path d="m8.5 13 2.5 2.5 4.5-5" />
+    </svg>
+  );
+}
+
 export function StoreHeader() {
   const [count, setCount] = useState(0);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -136,7 +157,10 @@ export function StoreHeader() {
           </div>
         </Menu>
         <HomeSectionButton targetId="how-title" className="header-help">
-          ¿Cómo comprar?<small>Coordiná por WhatsApp</small>
+          <PurchaseGuideIcon />
+          <span>
+            ¿Cómo comprar?<small>Coordiná por WhatsApp</small>
+          </span>
         </HomeSectionButton>
         <Link className="header-cart" href="/carrito">
           <svg
@@ -199,6 +223,7 @@ export function StoreHeader() {
           </button>
           <CatalogLink onSelect={closeNavigation}>Catálogo</CatalogLink>
           <HomeSectionButton targetId="how-title" className="mobile-help">
+            <PurchaseGuideIcon />
             Cómo comprar
           </HomeSectionButton>
         </div>

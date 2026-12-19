@@ -1203,6 +1203,7 @@ summary {
   font-weight: normal;
   color: inherit;
 }
+.header-help,
 .header-cart {
   display: flex;
   align-items: center;
@@ -1597,6 +1598,11 @@ summary {
     align-items: center;
     justify-content: space-between;
     gap: 0.35rem;
+  }
+  .mobile-help svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
   }
   .mobile-links :is(button, a),
   .nav-options button {
