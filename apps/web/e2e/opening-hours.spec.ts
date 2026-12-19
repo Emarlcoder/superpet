@@ -104,3 +104,31 @@ test('weekly menu shows shifts and upcoming closures, closes with Escape or outs
   await page.mouse.click(2, 90);
   await expect(panel).toBeHidden();
 });
+
+test('special hours replace the day only and can open an otherwise closed Sunday', async ({
+  page,
+}) => {
+  const config = {
+    ...store,
+    specialHours: {
+      '2026-12-24': [{ open: '10:00', close: '11:00' }],
+      '2026-12-27': [morning, afternoon],
+    },
+  };
+  const at = (iso: string) => openingStatus(config, new Date(iso));
+  expect(at('2026-12-24T12:30Z')?.detail).toBe('Abre hoy a las 10:00');
+  expect(at('2026-12-24T14:00Z')?.detail).toContain('domingo 27');
+  expect(at('2026-12-27T15:00Z')?.detail).toBe('Abre hoy a las 14:00');
+  expect(at('2026-12-31T12:00Z')?.detail).toBe('Hasta las 12:00');
+  await page.clock.setFixedTime(new Date('2026-12-24T13:00Z'));
+  await page.route('**/api/v1/store', (r) => r.fulfill({ json: config }));
+  await page.goto('/');
+  await page.getByText('Local abierto').click();
+  await expect(page.locator('.hours-panel [aria-current] dd')).toHaveText(
+    '10:00–11:00',
+  );
+  await expect(page.locator('.special-times li')).toHaveCount(2);
+  await expect(page.locator('.store-hours summary')).toContainText(
+    'Horario especial',
+  );
+});

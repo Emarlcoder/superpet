@@ -316,3 +316,59 @@ test('weekly hours and closures survive saving and override regular hours', asyn
     '09:00–13:00 y 15:00–18:00',
   );
 });
+
+test('special date can be edited and removed independently of the weekly schedule', async ({
+  page,
+}) => {
+  const regular = [{ open: '08:30', close: '20:30' }];
+  const config = {
+    name: 'Demo',
+    hours: '',
+    deliveryAreaText: 'Zona',
+    address: '',
+    whatsappNumber: '',
+    deliveryConditions: '',
+    weeklyHours: Array(7).fill(regular),
+    version: 1,
+    closedDates: ['2026-12-25'],
+    specialHours: {},
+  };
+  await page.clock.setFixedTime(new Date('2026-12-18T15:00Z'));
+  await page.route('**/api/v1/admin/store', (r) => {
+    if (r.request().method() === 'PATCH')
+      Object.assign(config, r.request().postDataJSON(), {
+        version: config.version + 1,
+      });
+    return r.fulfill({ json: config });
+  });
+  await page.goto('/admin');
+  const settings = page.getByRole('button', {
+    name: 'Configuración',
+    exact: true,
+  });
+  await settings.click();
+  await page.getByText('Horario especial', { exact: true }).click();
+  await expect(page.locator('.calendar button').nth(24)).toBeDisabled();
+  await page.locator('.calendar button').nth(23).click();
+  const end = page.locator('.special-editor input').last();
+  await expect(end).toHaveValue('20:30');
+  await end.fill('14:00');
+  await fits(page);
+  await page.getByText('Guardar configuración').click();
+  await expect(page.getByText('Operación guardada.')).toBeVisible();
+  expect(config.specialHours).toEqual({
+    '2026-12-24': [{ open: '08:30', close: '14:00' }],
+  });
+  expect(config.weeklyHours).toEqual(Array(7).fill(regular));
+  await page.reload();
+  await settings.click();
+  await expect(end).toHaveValue('14:00');
+  await page
+    .locator('.special-editor')
+    .getByText('Quitar', { exact: true })
+    .click();
+  await page.getByText('Guardar configuración').click();
+  await expect(page.getByText('Operación guardada.')).toBeVisible();
+  expect(config.specialHours).toEqual({});
+  expect(config.closedDates).toEqual(['2026-12-25']);
+});

@@ -1790,6 +1790,7 @@ function SettingsAdmin({
                 hours: store.weeklyHours ? '' : store.hours,
                 weeklyHours: store.weeklyHours,
                 closedDates: store.closedDates,
+                specialHours: store.specialHours,
                 deliveryAreaText: value(f, 'deliveryAreaText'),
                 deliveryConditions: value(f, 'deliveryConditions'),
                 expectedVersion: store.version,

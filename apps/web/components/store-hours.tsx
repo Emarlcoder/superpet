@@ -31,11 +31,16 @@ export function dateLabel(date: string) {
 function schedule(store: Store, today: string) {
   const dates = (store.closedDates ?? []).filter((d) => d >= today).sort();
   const day = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
-  const hours = store.weeklyHours?.map(
-    (slots) =>
-      slots.map((s) => s.open + '–' + s.close).join(' y ') || 'Cerrado',
-  );
-  return { dates, day, hours };
+  const format = (slots: { open: string; close: string }[]) =>
+    slots.map((s) => s.open + '–' + s.close).join(' y ') || 'Cerrado';
+  const hours = store.weeklyHours?.map(format);
+  const special = Object.entries(store.specialHours ?? {})
+    .filter(([key]) => key >= today)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, slots]) => ({ date, text: format(slots) }));
+  const todaySpecial = special.find((s) => s.date === today)?.text;
+  if (hours && todaySpecial) hours[day] = todaySpecial;
+  return { dates, day, hours, special, todaySpecial };
 }
 
 function HoursMenu({
@@ -49,7 +54,7 @@ function HoursMenu({
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const today = localDay(now);
-  const { dates, day, hours } = schedule(store, today);
+  const { dates, day, hours, special, todaySpecial } = schedule(store, today);
   useEffect(() => {
     const element = menu.current!;
     function closeOutside(event: Event) {
@@ -93,7 +98,9 @@ function HoursMenu({
               <div key={i} aria-current={i === day ? 'date' : undefined}>
                 <dt>
                   {weekdays[i]}
-                  {i === day && <small>Hoy</small>}
+                  {i === day && (
+                    <small>{todaySpecial ? 'Hoy · Especial' : 'Hoy'}</small>
+                  )}
                 </dt>
                 <dd>
                   {i === day && dates.includes(today)
@@ -105,6 +112,19 @@ function HoursMenu({
           </dl>
         ) : (
           <p>{store.hours || 'Sin horario semanal publicado.'}</p>
+        )}
+        {!!special.length && (
+          <>
+            <h3>Horarios especiales</h3>
+            <ul className="special-times">
+              {special.map(({ date, text }) => (
+                <li key={date}>
+                  <time dateTime={date}>{dateLabel(date)}</time>
+                  <b>{text}</b>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         <h3>Feriados y cierres</h3>
         {dates.length ? (
@@ -129,16 +149,18 @@ export function StoreHours({ store }: { store: Store }) {
     const timer = setInterval(() => setToday(localDay()), 60000);
     return () => clearInterval(timer);
   }, []);
-  const { dates, day, hours } = schedule(store, today);
-  if (!hours && !store.hours && !dates.length) return null;
+  const { dates, day, hours, special, todaySpecial } = schedule(store, today);
+  if (!hours && !store.hours && !dates.length && !special.length) return null;
   return (
     <details className="store-hours">
       <summary>
         {dates.includes(today)
           ? 'Hoy cerrado por feriado'
-          : hours
-            ? 'Hoy · ' + hours[day]
-            : 'Horarios y feriados'}
+          : todaySpecial
+            ? 'Hoy · Horario especial · ' + todaySpecial
+            : hours
+              ? 'Hoy · ' + hours[day]
+              : 'Horarios y feriados'}
       </summary>
       {hours
         ? hours.map((text, i) => (
@@ -147,6 +169,16 @@ export function StoreHours({ store }: { store: Store }) {
             </p>
           ))
         : store.hours && <p>{store.hours}</p>}
+      {!!special.length && (
+        <>
+          <b>Horarios especiales</b>
+          {special.map(({ date, text }) => (
+            <p key={date}>
+              {dateLabel(date)} · {text}
+            </p>
+          ))}
+        </>
+      )}
       {dates.length > 0 && (
         <>
           <b>Feriados sin atención</b>

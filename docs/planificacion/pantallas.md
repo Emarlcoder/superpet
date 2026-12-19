@@ -123,3 +123,9 @@ El pie de tienda y la opción de retiro muestran el horario de hoy, la semana de
 Al pulsar el indicador se despliegan los siete días con el día actual destacado y los cierres de hoy en adelante en orden cronológico. El panel se cierra al volver a pulsar el indicador, pulsar afuera, mover el foco fuera o presionar Escape.
 
 La franja superior indica si el local está abierto y a qué hora termina el turno actual. Cuando está cerrado muestra la próxima apertura, contando el segundo turno del día y omitiendo cierres y días sin atención. Usa la hora de Uruguay y se actualiza al cambiar el minuto. La tienda consulta la configuración al entrar, cada cinco minutos con la pestaña visible y al regresar a ella. Sin semana configurada se mantiene el aviso de retiro y envíos, salvo un cierre explícito para hoy.
+
+### Horarios especiales por fecha
+
+En Configuración → Feriados y horarios especiales, elegir «Horario especial» y marcar la fecha. Se copian los turnos semanales como punto de partida. Ajustar uno o dos turnos y guardar la configuración. «Quitar» devuelve esa fecha al horario habitual. Para cambiar entre cierre total y horario especial, quitar primero la excepción existente. Los cierres se identifican en rojo y los horarios especiales en verde.
+
+El indicador usa el horario especial del día y calcula la próxima apertura según las excepciones futuras. El desplegable, el pie de página y la opción de retiro muestran las fechas especiales de hoy en adelante.

@@ -8,6 +8,90 @@ function timeAfter(value: string) {
   const d = new Date('2000-01-01T' + value + ':00Z');
   return new Date(d.getTime() + 60000).toISOString().slice(11, 16);
 }
+function Shifts({
+  slots,
+  label,
+  onChange,
+}: {
+  slots: Slots;
+  label: string;
+  onChange: (next: Slots) => void;
+}) {
+  return (
+    <>
+      {slots.map((slot, j) => {
+        const previous = slots[j - 1]?.close;
+        const invalid =
+          (slot.open && slot.close && slot.close <= slot.open) ||
+          (previous && slot.open && previous >= slot.open);
+        return (
+          <div key={j}>
+            <div className="shift">
+              {(['open', 'close'] as const).map((field) => {
+                const title = field === 'open' ? 'Desde' : 'Hasta';
+                return (
+                  <label key={field}>
+                    {title}
+                    <input
+                      type="time"
+                      required
+                      aria-label={title + ' ' + label + ' turno ' + (j + 1)}
+                      ref={(input) => {
+                        input?.setCustomValidity(
+                          invalid ? 'Revisá el orden de los horarios.' : '',
+                        );
+                      }}
+                      value={slot[field]}
+                      max={
+                        field === 'open'
+                          ? '23:58'
+                          : j === 0 && slots.length === 2
+                            ? '23:57'
+                            : undefined
+                      }
+                      min={timeAfter(
+                        field === 'close' ? slot.open : (previous ?? ''),
+                      )}
+                      onChange={(e) =>
+                        onChange(
+                          slots.map((s, k) =>
+                            k === j ? { ...s, [field]: e.target.value } : s,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            {invalid && (
+              <p role="alert" className="error">
+                Cada turno debe terminar después de abrir y no superponerse con
+                el anterior.
+              </p>
+            )}
+          </div>
+        );
+      })}
+      {!!slots.length && (
+        <button
+          type="button"
+          className="shift-action"
+          disabled={slots.length === 1 && (slots[0]?.close ?? '') > '23:57'}
+          onClick={() =>
+            onChange(
+              slots.length === 1
+                ? [...slots, { open: '', close: '' }]
+                : slots.slice(0, 1),
+            )
+          }
+        >
+          {slots.length === 1 ? '+ Agregar turno' : 'Quitar segundo turno'}
+        </button>
+      )}
+    </>
+  );
+}
 export function ScheduleEditor({
   store,
   change,
@@ -23,6 +107,39 @@ export function ScheduleEditor({
     index = month.getUTCMonth();
   const count = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
   const dates = store.closedDates ?? [];
+  const [specialMode, setSpecialMode] = useState(false);
+  const special = store.specialHours ?? {};
+  const upcoming = Object.keys(special)
+    .filter((d) => d >= today)
+    .sort();
+  function setSpecial(date: string, slots?: Slots) {
+    const next = { ...special };
+    if (slots) next[date] = slots;
+    else delete next[date];
+    change({ ...store, specialHours: next });
+  }
+  function selectDate(date: string) {
+    if (special[date]) {
+      document
+        .getElementById('special-' + date)
+        ?.querySelector('input')
+        ?.focus();
+      return;
+    }
+    if (!specialMode) {
+      toggle(date);
+      return;
+    }
+    if (dates.includes(date)) return;
+    const usual = week[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7];
+    setSpecial(date, usual?.length ? usual : [{ open: '', close: '' }]);
+    requestAnimationFrame(() =>
+      document
+        .getElementById('special-' + date)
+        ?.querySelector('input')
+        ?.focus(),
+    );
+  }
   const week = store.weeklyHours ?? weekdays.map(() => []);
   function update(i: number, slots: Slots) {
     change({
@@ -94,88 +211,11 @@ export function ScheduleEditor({
                 </button>
               )}
             </div>
-            {slots.map((slot, j) => {
-              const previous = slots[j - 1]?.close;
-              const invalid =
-                (slot.open && slot.close && slot.close <= slot.open) ||
-                (previous && slot.open && previous >= slot.open);
-              return (
-                <div key={j}>
-                  <div className="shift">
-                    {(['open', 'close'] as const).map((field) => {
-                      const title = field === 'open' ? 'Desde' : 'Hasta';
-                      return (
-                        <label key={field}>
-                          {title}
-                          <input
-                            type="time"
-                            required
-                            aria-label={
-                              title + ' ' + weekdays[i] + ' turno ' + (j + 1)
-                            }
-                            ref={(input) => {
-                              input?.setCustomValidity(
-                                invalid
-                                  ? 'Revisá el orden de los horarios.'
-                                  : '',
-                              );
-                            }}
-                            value={slot[field]}
-                            max={
-                              field === 'open'
-                                ? '23:58'
-                                : j === 0 && slots.length === 2
-                                  ? '23:57'
-                                  : undefined
-                            }
-                            min={timeAfter(
-                              field === 'close' ? slot.open : (previous ?? ''),
-                            )}
-                            onChange={(e) =>
-                              update(
-                                i,
-                                slots.map((s, k) =>
-                                  k === j
-                                    ? { ...s, [field]: e.target.value }
-                                    : s,
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {invalid && (
-                    <p role="alert" className="error">
-                      Cada turno debe terminar después de abrir y no
-                      superponerse con el anterior.
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-            {!!slots.length && (
-              <button
-                type="button"
-                className="shift-action"
-                disabled={
-                  slots.length === 1 && (slots[0]?.close ?? '') > '23:57'
-                }
-                onClick={() =>
-                  update(
-                    i,
-                    slots.length === 1
-                      ? [...slots, { open: '', close: '' }]
-                      : slots.slice(0, 1),
-                  )
-                }
-              >
-                {slots.length === 1
-                  ? '+ Agregar turno'
-                  : 'Quitar segundo turno'}
-              </button>
-            )}
+            <Shifts
+              slots={slots}
+              label={weekdays[i]!}
+              onChange={(next) => update(i, next)}
+            />
           </div>
         ))}
         {store.weeklyHours && (
@@ -192,10 +232,27 @@ export function ScheduleEditor({
         )}
       </section>
       <section>
-        <h2>Feriados y cierres</h2>
+        <h2>Feriados y horarios especiales</h2>
+        <div className="date-mode">
+          <button
+            type="button"
+            aria-pressed={!specialMode}
+            onClick={() => setSpecialMode(false)}
+          >
+            Cierre total
+          </button>
+          <button
+            type="button"
+            aria-pressed={specialMode}
+            onClick={() => setSpecialMode(true)}
+          >
+            Horario especial
+          </button>
+        </div>
         <p>
-          Marcá las fechas sin atención. Tienen prioridad sobre el horario
-          semanal. Volvé a pulsar para desmarcar.
+          {specialMode
+            ? 'Elegí una fecha y ajustá los turnos debajo del calendario. Si está cerrada, quitá primero el cierre.'
+            : 'Marcá los días sin atención. Volvé a pulsar para quitar un cierre.'}
         </p>
         <div className="month">
           <button
@@ -238,17 +295,50 @@ export function ScheduleEditor({
                     ? { gridColumnStart: ((month.getUTCDay() + 6) % 7) + 1 }
                     : undefined
                 }
-                disabled={date < today && !dates.includes(date)}
+                disabled={
+                  (date < today && !dates.includes(date)) ||
+                  (specialMode && dates.includes(date))
+                }
                 aria-current={today === date ? 'date' : undefined}
-                aria-pressed={dates.includes(date)}
-                aria-label={dateLabel(date)}
-                onClick={() => toggle(date)}
+                className={special[date] ? 'special-date' : undefined}
+                aria-pressed={dates.includes(date) || !!special[date]}
+                aria-label={
+                  dateLabel(date) +
+                  (special[date]
+                    ? ', horario especial'
+                    : dates.includes(date)
+                      ? ', cerrado'
+                      : '')
+                }
+                onClick={() => selectDate(date)}
               >
                 {i + 1}
               </button>
             );
           })}
         </div>
+        <h3>Horarios especiales</h3>
+        {!upcoming.length && <p>No hay horarios especiales programados.</p>}
+        {upcoming.map((date) => (
+          <div className="special-editor" key={date} id={'special-' + date}>
+            <div className="workday-head">
+              <b>{dateLabel(date)}</b>
+              <button
+                type="button"
+                className="shift-action"
+                aria-label={'Quitar horario especial del ' + dateLabel(date)}
+                onClick={() => setSpecial(date)}
+              >
+                Quitar
+              </button>
+            </div>
+            <Shifts
+              label={dateLabel(date)}
+              slots={special[date]!}
+              onChange={(next) => setSpecial(date, next)}
+            />
+          </div>
+        ))}
         <h3>Cierres programados</h3>
         {!dates.some((d) => d >= today) && <p>No hay próximos cierres.</p>}
         {dates

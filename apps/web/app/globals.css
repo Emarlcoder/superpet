@@ -2530,3 +2530,36 @@ summary {
   color: #a42d21;
   font-size: 0.83rem;
 }
+
+.date-mode {
+  display: flex;
+  gap: 0.4rem;
+  margin: 1rem 0;
+}
+.date-mode button {
+  flex: 1;
+  background: #edf2f3;
+  color: var(--ink);
+}
+.date-mode button[aria-pressed='true'] {
+  background: var(--red);
+  color: white;
+}
+.date-mode button:last-child[aria-pressed='true'],
+.calendar button.special-date[aria-pressed='true'] {
+  background: #09625d;
+  color: white;
+}
+.calendar button.special-date[aria-pressed='true']::after {
+  content: '◷';
+}
+.special-editor {
+  background: #eefaf8;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  margin-top: 0.6rem;
+}
+.hours-panel .special-times li b {
+  color: #09625d;
+  text-align: right;
+}
