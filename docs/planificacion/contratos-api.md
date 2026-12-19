@@ -110,3 +110,5 @@ GET /store y GET /admin/store devuelven la misma configuración pública. PATCH 
 - weeklyHours es opcional y contiene siete listas, de lunes a domingo. Una lista vacía indica cierre ese día. Cada lista admite hasta dos turnos ordenados, separados y dentro del mismo día, con open y close en formato HH:mm de Uruguay. Sin weeklyHours se conserva el campo de texto hours anterior.
 - closedDates admite hasta 730 fechas únicas AAAA-MM-DD. Cada fecha cierra el día completo en America/Montevideo y prevalece sobre la semana. No se repite anualmente.
 - Los horarios son informativos. Los pedidos y la coordinación por WhatsApp siguen disponibles fuera de horario.
+
+- specialHours es un objeto opcional de hasta 366 fechas AAAA-MM-DD. Cada fecha define uno o dos turnos con las mismas reglas que weeklyHours. Reemplaza el día completo, incluso en un día habitualmente cerrado, sin repetirse otros años. No se acepta la misma fecha en specialHours y closedDates.

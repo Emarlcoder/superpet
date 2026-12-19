@@ -16,6 +16,7 @@ it('accepts legacy settings and split shifts with holiday dates', () => {
   const updated = {
     ...store,
     hours: '',
+    specialHours: { '2026-12-24': [morning] },
     weeklyHours: week(morning, { open: '14:00', close: '19:00' }),
     closedDates: ['2028-02-29'],
   };
@@ -23,6 +24,10 @@ it('accepts legacy settings and split shifts with holiday dates', () => {
 });
 it('rejects invalid hours, overlapping shifts and invalid closures', () => {
   for (const input of [
+    { specialHours: { '2026-02-29': [morning] } },
+    { specialHours: { '2026-12-24': [] } },
+    { specialHours: { '2026-12-24': [morning, morning] } },
+    { specialHours: { '2026-12-24': [morning] }, closedDates: ['2026-12-24'] },
     { weeklyHours: [[]] },
     { weeklyHours: week({ ...morning, close: '25:00' }) },
     { weeklyHours: week({ ...morning, close: '08:00' }) },

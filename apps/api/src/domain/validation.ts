@@ -74,41 +74,43 @@ export const skuInput = z.strictObject({
   priceMinor: positiveMoney,
   netWeightGrams: money.nullable(),
 });
-export const storeInput = z.strictObject({
-  name: text(100),
-  whatsappNumber: z.union([
-    z.literal(''),
-    z.string().regex(/^\+[1-9]\d{7,14}$/),
-  ]),
-  address: z.string().max(500),
-  hours: z.string().max(1000),
-  weeklyHours: z
-    .array(
-      z
-        .array(
-          z
-            .strictObject({
-              open: z.iso.time({ precision: -1 }),
-              close: z.iso.time({ precision: -1 }),
-            })
-            .refine((slot) => slot.open < slot.close),
-        )
-        .max(2)
-        .refine(
-          (slots) => slots.length < 2 || slots[0]!.close < slots[1]!.open,
-        ),
-    )
-    .length(7)
-    .optional(),
-  closedDates: z
-    .array(z.iso.date())
-    .max(730)
-    .refine((dates) => new Set(dates).size === dates.length)
-    .optional(),
-  deliveryAreaText: text(1000),
-  deliveryConditions: z.string().max(2000),
-  expectedVersion: version,
-});
+const dailyHours = z
+  .array(
+    z
+      .strictObject({
+        open: z.iso.time({ precision: -1 }),
+        close: z.iso.time({ precision: -1 }),
+      })
+      .refine((slot) => slot.open < slot.close),
+  )
+  .max(2)
+  .refine((slots) => slots.length < 2 || slots[0]!.close < slots[1]!.open);
+export const storeInput = z
+  .strictObject({
+    name: text(100),
+    whatsappNumber: z.union([
+      z.literal(''),
+      z.string().regex(/^\+[1-9]\d{7,14}$/),
+    ]),
+    address: z.string().max(500),
+    hours: z.string().max(1000),
+    weeklyHours: z.array(dailyHours).length(7).optional(),
+    specialHours: z
+      .record(z.iso.date(), dailyHours.min(1))
+      .refine((days) => Object.keys(days).length <= 366)
+      .optional(),
+    closedDates: z
+      .array(z.iso.date())
+      .max(730)
+      .refine((dates) => new Set(dates).size === dates.length)
+      .optional(),
+    deliveryAreaText: text(1000),
+    deliveryConditions: z.string().max(2000),
+    expectedVersion: version,
+  })
+  .refine((s) => !s.closedDates?.some((date) => s.specialHours?.[date]), {
+    message: 'Una fecha no puede estar cerrada y tener horario especial.',
+  });
 export const correctionInput = z.strictObject({
   expectedVersion: version,
   reason: text(500),

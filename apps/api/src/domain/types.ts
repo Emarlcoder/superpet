@@ -16,6 +16,7 @@ export type StoreData = {
   address: string;
   hours: string;
   weeklyHours?: { open: string; close: string }[][] | undefined;
+  specialHours?: Record<string, { open: string; close: string }[]> | undefined;
   closedDates?: string[] | undefined;
   deliveryAreaText: string;
   deliveryConditions: string;
