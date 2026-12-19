@@ -2156,6 +2156,22 @@ summary {
   position: relative;
   flex-shrink: 0;
 }
+.header-contact > button,
+.nav-options .header-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+}
+@media (max-width: 640px) {
+  .header-contact > button {
+    gap: 0.25rem;
+  }
+  .header-contact > button svg {
+    width: 19px;
+    height: 19px;
+  }
+}
 .header-contact > button {
   color: inherit;
   background: transparent;

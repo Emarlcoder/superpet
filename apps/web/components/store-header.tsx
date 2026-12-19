@@ -60,7 +60,28 @@ export function StoreHeader() {
         </Link>
         <StoreSearch />
         <Menu
-          label="Contactanos"
+          label={
+            <>
+              <svg
+                aria-hidden="true"
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              >
+                <path d="M21.5 11.5a9 9 0 0 1-9.5 9 10 10 0 0 1-4.6-1.1L2.5 21l1.6-4.7a8.5 8.5 0 0 1-1.6-4.8 9 9 0 0 1 9.5-9 9 9 0 0 1 9.5 9Z" />
+                <path
+                  d="M8 11.5h.1m3.9 0h.1m3.9 0h.1"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Contactanos
+            </>
+          }
           open={openMenu === 'contact'}
           onOpen={() => setOpenMenu('contact')}
           onClose={() => setOpenMenu(null)}
@@ -250,6 +271,19 @@ export function StoreHeader() {
             targetId="location-title"
             className="header-location"
           >
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            >
+              <path d="M20 10c0 5.3-8 12-8 12S4 15.3 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.8" />
+            </svg>
             ¿Dónde estamos?
           </HomeSectionButton>
         </div>
@@ -266,7 +300,7 @@ function Menu({
   onOpen,
   onClose,
 }: {
-  label: string;
+  label: ReactNode;
   items?: Array<[string, CatalogSelection]>;
   children?: ReactNode;
   open: boolean;

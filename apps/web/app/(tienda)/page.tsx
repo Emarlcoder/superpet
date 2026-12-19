@@ -29,7 +29,7 @@ export default function Home() {
         </div>
         <div>
           <strong>Envíos a coordinar</strong>
-          <span>Consultá cobertura y costo</span>
+          <span>Envíos gratis en Ciudad de la Costa</span>
         </div>
         <div>
           <strong>Alimento por kilo</strong>
