@@ -35,6 +35,7 @@ export function Cart() {
   const [cart, setCart] = useState<CartItem[]>([]),
     [name, setName] = useState(''),
     [phone, setPhone] = useState('+598'),
+    [address, setAddress] = useState(''),
     [delivery, setDelivery] = useState<'pickup' | 'shipping'>('pickup'),
     [store, setStore] = useState<Store | null>(null),
     [quote, setQuote] = useState<Quote | null>(null),
@@ -55,6 +56,7 @@ export function Cart() {
         setName(a.body.customer.name);
         setPhone(a.body.customer.phone);
         setDelivery(a.body.deliveryMode);
+        setAddress(a.whatsappAddress ?? '');
       } else sessionStorage.removeItem(ATTEMPT);
     } catch {
       setError(storageError);
@@ -71,6 +73,7 @@ export function Cart() {
     return () => window.removeEventListener('storage', refreshCart);
   }, []);
   const cleanName = name.trim().normalize();
+  const cleanAddress = address.trim().normalize().replace(/\s+/gu, ' ');
   const cleanPhone = phone.replace(/[ ()-]/g, '');
   const validName =
     cleanName.length > 0 &&
@@ -169,6 +172,9 @@ export function Cart() {
       key: crypto.randomUUID(),
       epoch: store!.operationEpoch,
       expires: Date.now() + 86400000,
+      ...(delivery === 'shipping' && cleanAddress
+        ? { whatsappAddress: cleanAddress }
+        : {}),
       body: {
         quoteId: quote!.quoteId,
         items: quote!.lines.map(({ skuId, quantity }) => ({ skuId, quantity })),
@@ -252,6 +258,7 @@ export function Cart() {
     if (resetContact) {
       setName('');
       setPhone('+598');
+      setAddress('');
       setDelivery('pickup');
       setChecked(false);
     }
@@ -510,6 +517,26 @@ export function Cart() {
                         <option value="shipping">Envío a domicilio</option>
                       </select>
                     </label>
+                    {delivery === 'shipping' && (
+                      <>
+                        <label>
+                          Dirección de entrega (opcional)
+                          <input
+                            autoComplete="shipping address-line1"
+                            placeholder="Calle, número, apto. y localidad"
+                            maxLength={250}
+                            aria-describedby="address-help"
+                            value={address}
+                            disabled={!!attempt || busy}
+                            onChange={(e) => setAddress(e.target.value)}
+                          />
+                        </label>
+                        <p className="checkout-hint" id="address-help">
+                          Si la completás, la incluimos en el mensaje de
+                          WhatsApp.
+                        </p>
+                      </>
+                    )}
                   </div>
                   <div className="delivery-summary">
                     {delivery === 'shipping' ? (

@@ -266,12 +266,16 @@ test('shipping, contact validation, revised prices and one WhatsApp handoff', as
   });
   const delivery = page.getByRole('combobox', { name: 'Entrega' });
   const benefit = page.getByText('Envíos gratis en Ciudad de la Costa');
+  const address = page.getByLabel('Dirección de entrega (opcional)');
+  await expect(address).toBeHidden();
   await expect(benefit).toBeHidden();
   await delivery.selectOption({ label: 'Envío a domicilio' });
   await expect(benefit).toBeVisible();
+  await address.fill('  Calle Ñandú  123, apto. #4 & B, Solymar  ');
   await expect(page.getByText(/Costo y disponibilidad de envío/)).toBeHidden();
   await expect(page.getByText(/Para otras zonas/)).toBeVisible();
   await delivery.selectOption('pickup');
+  await expect(address).toBeHidden();
   await expect(benefit).toBeHidden();
   await delivery.selectOption('shipping');
   await page.getByText('Revisar pedido').click();
@@ -293,6 +297,9 @@ test('shipping, contact validation, revised prices and one WhatsApp handoff', as
   expect(text).toContain('soy María.');
   expect(text).toContain('SP-DELIVERY');
   expect(text).toContain('Envío gratis en Ciudad de la Costa');
+  expect(text).toContain(
+    'Dirección de entrega: Calle Ñandú 123, apto. #4 & B, Solymar',
+  );
   expect(text).toContain('En otras zonas, costo y cobertura a coordinar');
   expect(text).toMatch(/2 kg.*165.*330/);
   expect(text).not.toContain('59800000000');
@@ -306,8 +313,37 @@ test('shipping, contact validation, revised prices and one WhatsApp handoff', as
   ]);
   await page.getByText('Preparar un nuevo pedido').click();
   await expect(page.getByLabel('Tu nombre')).toHaveValue('');
+  await delivery.selectOption('shipping');
+  await expect(address).toHaveValue('');
   await expect(page.getByRole('spinbutton')).toHaveValue('2');
 });
+for (const mode of ['pickup', 'shipping']) {
+  test(
+    'omits WhatsApp address for pickup or blank shipping address: ' + mode,
+    async ({ page }) => {
+      await prepareCart(page);
+      await page.route('**/api/v1/purchases', (r) =>
+        r.fulfill({ json: { reference: 'SP-OPTIONAL' } }),
+      );
+      const delivery = page.getByRole('combobox', { name: 'Entrega' });
+      await delivery.selectOption('shipping');
+      await page
+        .getByLabel('Dirección de entrega')
+        .fill(mode === 'pickup' ? 'Calle Privada 42' : '   ');
+      await delivery.selectOption(mode);
+      await page.getByLabel('Tu nombre').fill('Prueba');
+      await page.getByLabel('Teléfono', { exact: true }).fill('+59800000000');
+      await page.getByText('Revisar pedido').click();
+      const opened = page.waitForRequest('https://wa.me/**');
+      await page.getByText('Coordinar por WhatsApp', { exact: true }).click();
+      const text = new URL((await opened).url()).searchParams.get('text');
+      expect(text).not.toMatch(/Dirección de entrega|Calle Privada/);
+      expect(text).toContain(
+        mode === 'shipping' ? 'Envío gratis' : 'Retiro en local',
+      );
+    },
+  );
+}
 test('expired quote refreshes without losing contact or submitting', async ({
   page,
 }) => {
@@ -365,11 +401,19 @@ test('long message stays available to copy before opening the chat', async ({
     lines.map((l) => ({ ...l, priceMinor: l.unitPriceMinor })),
   );
   await page.goto('/carrito');
+  await page
+    .getByRole('combobox', { name: 'Entrega' })
+    .selectOption('shipping');
+  await page.getByLabel('Dirección de entrega').fill('Calle de prueba 72');
   await page.getByLabel('Tu nombre').fill('Prueba');
   await page.getByLabel('Teléfono', { exact: true }).fill('+59800000000');
   await page.getByText('Revisar pedido').click();
   await page.getByText('Coordinar por WhatsApp', { exact: true }).click();
   await expect(page.getByText(/solo la referencia/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.order-receipt pre')).toContainText(
+    'Dirección de entrega: Calle de prueba 72',
+  );
   expect(opened).toBe(false);
   const href = await page
     .getByRole('link', { name: 'Abrir WhatsApp' })

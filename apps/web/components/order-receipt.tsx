@@ -12,6 +12,8 @@ export type Attempt = {
   key: string;
   epoch: string;
   expires: number;
+  // Keep the address outside the purchase payload, including on retries.
+  whatsappAddress?: string;
   body: {
     quoteId: string;
     items: Array<{ skuId: string; quantity: number }>;
@@ -50,6 +52,9 @@ function message(a: Attempt) {
     a.body.deliveryMode === 'shipping'
       ? 'Envío gratis en Ciudad de la Costa. En otras zonas, costo y cobertura a coordinar.'
       : 'Retiro en local.',
+    ...(a.body.deliveryMode === 'shipping' && a.whatsappAddress
+      ? ['Dirección de entrega: ' + a.whatsappAddress]
+      : []),
     'Disponibilidad a confirmar.',
   ].join('\n');
 }

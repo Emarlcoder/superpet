@@ -42,7 +42,7 @@ Orden propuesto en móvil: productos → modalidad de entrega → contacto → r
 
 1. Revisar productos y modificar cantidades o eliminarlos. Las líneas de suelto muestran kg; unidades para bolsas y accesorios.
 2. Elegir Retiro en local o Envío. En envío, mostrar Ciudad de la Costa como zona provisoria configurable y “Envío a coordinar”.
-3. Completar nombre y teléfono obligatorios. Prefijo +598 preseleccionado y editable, propuesto. Explicar uso de datos para coordinar la compra; dirección por WhatsApp propuesta.
+3. Completar nombre y teléfono obligatorios. Prefijo +598 preseleccionado y editable. Con envío a domicilio se ofrece una dirección opcional de hasta 250 caracteres para el mensaje de WhatsApp. Se omite en retiro y si está vacía. La dirección queda fuera de la cotización, la compra y el panel. Para recuperar el mensaje, se conserva con el intento en sessionStorage de la pestaña. El intento vence a las 24 horas y se elimina al preparar un nuevo pedido.
 4. Mostrar subtotal de productos en UYU. Nunca presentarlo como total con envío incluido.
 5. Pulsar Coordinar por WhatsApp. Validar datos y catálogo, crear la pendiente y preparar el mensaje con referencia. No descontar stock.
 6. Mostrar “Solicitud registrada. Enviá el mensaje por WhatsApp para coordinar tu compra”. No afirmar mensaje enviado, pago aprobado ni compra realizada.
